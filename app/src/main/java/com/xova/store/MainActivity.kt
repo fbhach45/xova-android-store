@@ -173,6 +173,7 @@ fun XovaApp() {
                                 products = visibleProducts,
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
+                                onWishlist = { product -> if (product !in wishlist) wishlist = wishlist + product },
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
                                 onAdmin = { }
