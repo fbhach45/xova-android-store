@@ -78,8 +78,16 @@ fun XovaApp() {
     var adminTapCount by remember { mutableIntStateOf(0) }
 
     val categories = listOf("All", "Necklace", "Bracelet", "Earrings", "Ring")
-    val visibleProducts = if (selectedCategory == "All") demoProducts
-        else demoProducts.filter { it.category == selectedCategory }
+    val catalogue = storeProducts.ifEmpty { demoProducts }
+    val visibleProducts = if (selectedCategory == "All") catalogue
+        else catalogue.filter { it.category == selectedCategory }
+    LaunchedEffect(Unit) {
+        XovaApi.loadProducts(context) { loaded, _ ->
+            if (!loaded.isNullOrEmpty()) {
+                storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl) }
+            }
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -110,9 +118,22 @@ fun XovaApp() {
                     total = cart.sumOf { it.price },
                     onBack = { route = "store"; selectedTab = "Cart" },
                     onPlaceOrder = {
-                        message = "Demo order received! Cash on Delivery."
-                        cart = emptyList()
-                        route = "confirmation"
+                        val ids = cart.groupingBy { it.id }.eachCount()
+                            .filterKeys { !it.isNullOrBlank() }
+                            .mapKeys { it.key!! }
+                        if (ids.isEmpty()) {
+                            message = "No live products in cart. Please add products from XOVA Admin."
+                        } else {
+                            checkoutBusy = true
+                            XovaApi.placeCodOrder(context, customerName, phone, address, ids) { ok, result ->
+                                checkoutBusy = false
+                                message = result
+                                if (ok) {
+                                    cart = emptyList()
+                                    route = "confirmation"
+                                }
+                            }
+                        }
                     }
                 )
                 "confirmation" -> ConfirmationScreen(message) {
@@ -489,8 +510,8 @@ fun CheckoutScreen(
             onClick = onPlaceOrder,
             enabled = name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Place Demo Order") }
-        Text("Demo only: this order is not sent to a real admin database yet.", color = XovaMuted, fontSize = 12.sp)
+        ) { Text("Place COD Order") }
+        Text("Cash on Delivery. Your order is saved to XOVA after the database migration is applied.", color = XovaMuted, fontSize = 12.sp)
     }
 }
 
