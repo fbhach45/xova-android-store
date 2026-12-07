@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun XovaApp() {
+    val context = LocalContext.current
     var selectedCategory by remember { mutableStateOf("All") }
     var cart by remember { mutableStateOf(listOf<Product>()) }
     var screen by remember { mutableStateOf("shop") }
@@ -97,7 +99,11 @@ fun XovaApp() {
                         screen = "confirmation"
                     }
                 )
-                "login" -> LoginScreen(onBack = { screen = "shop" })
+                "login" -> LoginScreen(
+                    context = context,
+                    onBack = { screen = "shop" },
+                    onAuthSuccess = { screen = "shop" }
+                )
                 "admin" -> AdminScreen(onBack = { screen = "shop" })
                 "confirmation" -> ConfirmationScreen(message) {
                     message = ""
@@ -247,16 +253,129 @@ fun CheckoutScreen(
 }
 
 @Composable
-fun LoginScreen(onBack: () -> Unit) {
-    var email by remember { mutableStateOf("") }
+fun LoginScreen(
+    context: android.content.Context,
+    onBack: () -> Unit,
+    onAuthSuccess: () -> Unit
+) {
+    var isSignUp by remember { mutableStateOf(false) }
+    var fullName by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TopBar("Customer / Admin Login", onBack)
-        Text("XOVA Account", color = XovaGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(email, { email = it }, label = { Text("Email or phone") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
-        Button(onClick = { }, modifier = Modifier.fillMaxWidth()) { Text("Login (Demo UI)") }
-        Text("Real login and secure accounts will need backend setup.", color = XovaMuted, fontSize = 12.sp)
+    var confirmPassword by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    Column(
+        Modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        TopBar("XOVA Account", onBack)
+        Text(
+            "WELCOME TO XOVA JEWELLERY",
+            color = XovaGreen,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Black
+        )
+        Text(
+            "Create your account or login to continue.",
+            color = XovaMuted
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = !isSignUp,
+                onClick = { isSignUp = false; status = "" },
+                label = { Text("Login") }
+            )
+            FilterChip(
+                selected = isSignUp,
+                onClick = { isSignUp = true; status = "" },
+                label = { Text("Sign Up") }
+            )
+        }
+        if (isSignUp) {
+            OutlinedTextField(
+                value = fullName,
+                onValueChange = { fullName = it },
+                label = { Text("Customer Name") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+        }
+        OutlinedTextField(
+            value = phone,
+            onValueChange = { phone = it },
+            label = { Text("Mobile Number (01XXXXXXXXX)") },
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("Password") },
+            modifier = Modifier.fillMaxWidth(),
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true
+        )
+        if (isSignUp) {
+            OutlinedTextField(
+                value = confirmPassword,
+                onValueChange = { confirmPassword = it },
+                label = { Text("Confirm Password") },
+                modifier = Modifier.fillMaxWidth(),
+                visualTransformation = PasswordVisualTransformation(),
+                singleLine = true
+            )
+        }
+        Button(
+            onClick = {
+                if (phone.isBlank() || password.length < 6 ||
+                    (isSignUp && (fullName.isBlank() || password != confirmPassword))
+                ) {
+                    status = when {
+                        isSignUp && fullName.isBlank() -> "Please enter your name."
+                        phone.isBlank() -> "Please enter your mobile number."
+                        password.length < 6 -> "Password must be at least 6 characters."
+                        else -> "Passwords do not match."
+                    }
+                } else {
+                    busy = true
+                    status = "Connecting securely to XOVA..."
+                    if (isSignUp) {
+                        XovaAuth.signUp(context, fullName.trim(), phone, password) { ok, result ->
+                            busy = false
+                            status = result
+                            if (ok) isSignUp = false
+                        }
+                    } else {
+                        XovaAuth.signIn(context, phone, password) { ok, result ->
+                            busy = false
+                            status = result
+                            if (ok) onAuthSuccess()
+                        }
+                    }
+                }
+            },
+            enabled = !busy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                when {
+                    busy -> "Please wait..."
+                    isSignUp -> "Create XOVA Account"
+                    else -> "Login"
+                }
+            )
+        }
+        if (status.isNotBlank()) {
+            Text(status, color = if (status.contains("successful", true) || status.contains("submitted", true)) XovaGreen else XovaMuted)
+        }
+        Text(
+            "Use your mobile number and password. Phone verification may be required if enabled in Supabase.",
+            color = XovaMuted,
+            fontSize = 12.sp
+        )
     }
 }
 
