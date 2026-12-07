@@ -161,6 +161,7 @@ fun XovaApp() {
                                 products = demoProducts,
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
+                                onWishlist = { product -> if (product !in wishlist) wishlist = wishlist + product },
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
                                 onAdmin = { }
@@ -290,6 +291,7 @@ fun AccountScreen(
 fun ShopScreen(
     categories: List<String>, selectedCategory: String, onCategory: (String) -> Unit,
     products: List<Product>, cartCount: Int, onAdd: (Product) -> Unit,
+    onWishlist: (Product) -> Unit,
     onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -342,6 +344,9 @@ fun ShopScreen(
                             Text(product.category, color = XovaMuted, fontSize = 12.sp)
                             Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Bold)
                         }
+                        IconButton(onClick = { onWishlist(product) }) {
+                            Icon(Icons.Default.FavoriteBorder, contentDescription = "Add to wishlist", tint = XovaGreen)
+                        }
                         FilledTonalIconButton(onClick = { onAdd(product) }) {
                             Icon(Icons.Default.AddShoppingCart, contentDescription = "Add to cart")
                         }
@@ -349,11 +354,13 @@ fun ShopScreen(
                 }
             }
             item {
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = onAdmin, modifier = Modifier.fillMaxWidth()) {
-                    Text("Admin Panel (Demo)")
-                }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    "Developed by ASIF ARIYAN",
+                    color = XovaMuted,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
             }
         }
     }
@@ -416,10 +423,11 @@ fun CheckoutScreen(
 @Composable
 fun LoginScreen(
     context: android.content.Context,
+    initialSignUp: Boolean,
     onBack: () -> Unit,
     onAuthSuccess: () -> Unit
 ) {
-    var isSignUp by remember { mutableStateOf(false) }
+    var isSignUp by remember { mutableStateOf(initialSignUp) }
     var fullName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
