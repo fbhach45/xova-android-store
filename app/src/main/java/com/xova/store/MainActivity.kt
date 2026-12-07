@@ -30,6 +30,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 
 private val XovaBlack = Color(0xFF090D0B)
 private val XovaPanel = Color(0xFF151D18)
@@ -37,7 +39,7 @@ private val XovaGreen = Color(0xFF39D98A)
 private val XovaText = Color(0xFFF2F7F3)
 private val XovaMuted = Color(0xFF9AA79F)
 
-data class Product(val name: String, val category: String, val price: Int, val emoji: String)
+data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null)
 
 private val demoProducts = listOf(
     Product("Golden Heart Necklace", "Necklace", 450, "💛"),
@@ -71,6 +73,9 @@ fun XovaApp() {
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
+    var storeProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
+    var checkoutBusy by remember { mutableStateOf(false) }
+    var adminTapCount by remember { mutableIntStateOf(0) }
 
     val categories = listOf("All", "Necklace", "Bracelet", "Earrings", "Ring")
     val visibleProducts = if (selectedCategory == "All") demoProducts
@@ -158,7 +163,7 @@ fun XovaApp() {
                                 categories = categories,
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
-                                products = demoProducts,
+                                products = storeProducts.ifEmpty { demoProducts },
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
                                 onWishlist = { product -> if (product !in wishlist) wishlist = wishlist + product },
@@ -396,7 +401,7 @@ fun ShopScreen(
                             Modifier.size(82.dp).background(Color(0xFF22362A), RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(product.emoji, fontSize = 39.sp)
+                            if (!product.imageUrl.isNullOrBlank()) {\n                                AsyncImage(model = product.imageUrl, contentDescription = product.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)\n                            } else { Text(product.emoji, fontSize = 39.sp) }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
