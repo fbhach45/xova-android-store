@@ -1,0 +1,133 @@
+package com.xova.store
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+
+data class XovaRemoteProduct(
+    val id: String,
+    val name: String,
+    val category: String,
+    val price: Int,
+    val stock: Int,
+    val imageUrl: String?
+)
+
+object XovaApi {
+    private val client = OkHttpClient()
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+    private val main = Handler(Looper.getMainLooper())
+    private const val BASE = "https://lgncfjgqvztwzuytwsic.supabase.co"
+
+    private fun request(context: Context, path: String): Request.Builder {
+        val token = context.getSharedPreferences("xova_session", Context.MODE_PRIVATE)
+            .getString("access_token", null)
+        return Request.Builder().url("$BASE/$path")
+            .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer ${token ?: BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
+    }
+
+    fun loadProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
+        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url&is_active=eq.true&order=created_at.desc")
+            .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            .addHeader("Authorization", "Bearer " + (context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("access_token", BuildConfig.SUPABASE_PUBLISHABLE_KEY) ?: BuildConfig.SUPABASE_PUBLISHABLE_KEY))
+            .get().build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                main.post { callback(null, "Could not load products. Check your internet connection.") }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val body = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) {
+                        main.post { callback(null, "Product loading failed (HTTP ${it.code}).") }
+                        return
+                    }
+                    try {
+                        val arr = JSONArray(body)
+                        val products = (0 until arr.length()).map { i ->
+                            val p = arr.getJSONObject(i)
+                            XovaRemoteProduct(
+                                id = p.getString("id"),
+                                name = p.optString("name"),
+                                category = p.optString("category", "Jewellery"),
+                                price = p.optDouble("price", 0.0).toInt(),
+                                stock = p.optInt("stock", 0),
+                                imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" }
+                            )
+                        }
+                        main.post { callback(products, null) }
+                    } catch (_: Exception) {
+                        main.post { callback(null, "Could not read product data from Supabase.") }
+                    }
+                }
+            }
+        })
+    }
+
+    fun isAdmin(context: Context, callback: (Boolean, String?) -> Unit) {
+        val userId = context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("user_id", null)
+        if (userId.isNullOrBlank()) {
+            callback(false, "Please login first.")
+            return
+        }
+        val req = request(context, "rest/v1/profiles?id=eq.$userId&select=role").get().build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                main.post { callback(false, "Could not verify admin access.") }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val body = it.body?.string().orEmpty()
+                    val admin = runCatching { JSONArray(body).optJSONObject(0)?.optString("role") == "admin" }.getOrDefault(false)
+                    main.post { callback(admin, if (it.isSuccessful) null else "Admin verification failed.") }
+                }
+            }
+        })
+    }
+
+    fun placeCodOrder(
+        context: Context,
+        customerName: String,
+        phone: String,
+        address: String,
+        quantities: Map<String, Int>,
+        callback: (Boolean, String) -> Unit
+    ) {
+        val items = JSONArray()
+        quantities.forEach { (id, quantity) ->
+            items.put(JSONObject().put("product_id", id).put("quantity", quantity))
+        }
+        val payload = JSONObject()
+            .put("p_customer_name", customerName)
+            .put("p_phone", phone)
+            .put("p_address", address)
+            .put("p_items", items)
+        val req = request(context, "rest/v1/rpc/place_xova_order")
+            .post(payload.toString().toRequestBody(jsonType)).build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                main.post { callback(false, "Order could not be sent. Check your internet connection.") }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val body = it.body?.string().orEmpty()
+                    val success = it.isSuccessful
+                    val message = if (success) "Your COD order has been placed successfully. Order ID: $body"
+                    else runCatching { JSONObject(body).optString("message").ifBlank { JSONObject(body).optString("details") } }.getOrDefault("").ifBlank { "Order failed (HTTP ${it.code}). Please try again." }
+                    main.post { callback(success, message) }
+                }
+            }
+        })
+    }
+}
