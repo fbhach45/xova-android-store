@@ -4,36 +4,46 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val Green = Color(0xFF16A36A)
-private val Dark = Color(0xFF0D1712)
-private val SurfaceDark = Color(0xFF17231C)
-private val Cream = Color(0xFFF3F5F1)
+private val XovaBlack = Color(0xFF090D0B)
+private val XovaPanel = Color(0xFF151D18)
+private val XovaGreen = Color(0xFF39D98A)
+private val XovaText = Color(0xFFF2F7F3)
+private val XovaMuted = Color(0xFF9AA79F)
 
-data class Product(val name: String, val category: String, val price: Int, val description: String)
+data class Product(val name: String, val category: String, val price: Int, val emoji: String)
 
 private val demoProducts = listOf(
-    Product("Heart Stone Necklace", "Necklace", 450, "Elegant heart-shaped stone necklace for everyday style."),
-    Product("Golden Charm Bracelet", "Bracelet", 350, "A premium golden-look bracelet."),
-    Product("Classic Drop Earrings", "Earrings", 280, "Lightweight earrings for special occasions."),
-    Product("Minimal Gold Ring", "Ring", 220, "A simple and elegant everyday ring."),
-    Product("Butterfly Pendant Set", "Necklace", 520, "Butterfly pendant with a beautiful golden finish."),
-    Product("Pearl Style Earrings", "Earrings", 300, "Pearl-inspired fashion earrings.")
+    Product("Golden Heart Necklace", "Necklace", 450, "💛"),
+    Product("Elegant Pearl Earrings", "Earrings", 320, "🤍"),
+    Product("Classic Gold Bracelet", "Bracelet", 390, "✨"),
+    Product("Green Stone Ring", "Ring", 280, "💚"),
+    Product("Butterfly Pendant", "Necklace", 520, "🦋"),
+    Product("Premium Hoop Earrings", "Earrings", 350, "🌟"),
+    Product("Charm Bracelet", "Bracelet", 420, "💫"),
+    Product("Minimal Gold Ring", "Ring", 250, "💍"),
+    Product("Crystal Drop Necklace", "Necklace", 590, "💎"),
+    Product("Floral Stud Earrings", "Earrings", 300, "🌸")
 )
 
 class MainActivity : ComponentActivity() {
@@ -45,281 +55,237 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun XovaApp() {
-    var page by remember { mutableStateOf("home") }
-    var selected by remember { mutableStateOf(demoProducts.first()) }
+    var selectedCategory by remember { mutableStateOf("All") }
     var cart by remember { mutableStateOf(listOf<Product>()) }
-    var role by remember { mutableStateOf("Customer") }
+    var screen by remember { mutableStateOf("shop") }
+    var customerName by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var address by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+
+    val categories = listOf("All", "Necklace", "Bracelet", "Earrings", "Ring")
+    val visibleProducts = if (selectedCategory == "All") demoProducts
+        else demoProducts.filter { it.category == selectedCategory }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Green,
-            background = Dark,
-            surface = SurfaceDark,
-            onPrimary = Color.White,
-            onBackground = Color.White,
-            onSurface = Color.White
+            background = XovaBlack,
+            surface = XovaPanel,
+            primary = XovaGreen,
+            onPrimary = XovaBlack,
+            onBackground = XovaText,
+            onSurface = XovaText
         )
     ) {
-        Scaffold(
-            containerColor = Dark,
-            topBar = {
-                TopAppBarXova(
-                    title = when (page) {
-                        "cart" -> "Your Cart"
-                        "login" -> "Login"
-                        "admin" -> "Admin Dashboard"
-                        "details" -> "Product Details"
-                        else -> "XOVA"
-                    },
-                    onBack = { page = "home" }
+        Surface(modifier = Modifier.fillMaxSize(), color = XovaBlack) {
+            when (screen) {
+                "cart" -> CartScreen(
+                    cart = cart,
+                    onBack = { screen = "shop" },
+                    onRemove = { product -> cart = cart - product },
+                    onCheckout = { screen = "checkout" }
                 )
-            },
-            bottomBar = {
-                if (page == "home" || page == "cart") {
-                    NavigationBar(containerColor = SurfaceDark, contentColor = Color.White) {
-                        NavigationBarItem(
-                            selected = page == "home",
-                            onClick = { page = "home" },
-                            icon = { Icon(Icons.Default.Home, null) },
-                            label = { Text("Shop") }
-                        )
-                        NavigationBarItem(
-                            selected = page == "cart",
-                            onClick = { page = "cart" },
-                            icon = { Icon(Icons.Default.ShoppingCart, null) },
-                            label = { Text("Cart (${cart.size})") }
-                        )
-                        NavigationBarItem(
-                            selected = page == "login" || page == "admin",
-                            onClick = { page = "login" },
-                            icon = { Icon(Icons.Default.Person, null) },
-                            label = { Text("Account") }
-                        )
+                "checkout" -> CheckoutScreen(
+                    name = customerName, onName = { customerName = it },
+                    phone = phone, onPhone = { phone = it },
+                    address = address, onAddress = { address = it },
+                    total = cart.sumOf { it.price },
+                    onBack = { screen = "cart" },
+                    onPlaceOrder = {
+                        message = "Demo order received! Cash on Delivery."
+                        cart = emptyList()
+                        screen = "confirmation"
                     }
+                )
+                "login" -> LoginScreen(onBack = { screen = "shop" })
+                "admin" -> AdminScreen(onBack = { screen = "shop" })
+                "confirmation" -> ConfirmationScreen(message) {
+                    message = ""
+                    screen = "shop"
+                }
+                else -> ShopScreen(
+                    categories = categories,
+                    selectedCategory = selectedCategory,
+                    onCategory = { selectedCategory = it },
+                    products = visibleProducts,
+                    cartCount = cart.size,
+                    onAdd = { cart = cart + it },
+                    onCart = { screen = "cart" },
+                    onLogin = { screen = "login" },
+                    onAdmin = { screen = "admin" }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ShopScreen(
+    categories: List<String>, selectedCategory: String, onCategory: (String) -> Unit,
+    products: List<Product>, cartCount: Int, onAdd: (Product) -> Unit,
+    onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("XOVA", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                Text("JEWELLERY • ELEGANCE EVERY DAY", color = XovaMuted, fontSize = 10.sp)
+            }
+            TextButton(onClick = onLogin) { Text("Login", color = XovaText) }
+            IconButton(onClick = onCart) {
+                BadgedBox(badge = { if (cartCount > 0) Badge { Text(cartCount.toString()) } }) {
+                    Icon(Icons.Default.ShoppingBag, contentDescription = "Cart", tint = XovaGreen)
                 }
             }
-        ) { padding ->
-            Box(Modifier.padding(padding).fillMaxSize()) {
-                when (page) {
-                    "home" -> HomeScreen(
-                        onProduct = { selected = it; page = "details" },
-                        onAdmin = { page = "login" }
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Discover your shine.", color = XovaText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Text("Premium looks. Everyday prices.", color = XovaMuted)
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            categories.forEach { category ->
+                FilterChip(
+                    selected = selectedCategory == category,
+                    onClick = { onCategory(category) },
+                    label = { Text(category) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = XovaGreen,
+                        selectedLabelColor = XovaBlack,
+                        labelColor = XovaText
                     )
-                    "details" -> ProductDetails(selected, onAdd = {
-                        cart = cart + selected
-                        page = "cart"
-                    })
-                    "cart" -> CartScreen(cart, onRemove = { cart = cart - it }, onCheckout = { page = "checkout" })
-                    "checkout" -> CheckoutScreen(cart)
-                    "login" -> LoginScreen(
-                        onLogin = { email, password, chosenRole ->
-                            role = chosenRole
-                            // Demo-only login screen. Connect Supabase Auth before real customer use.
-                            page = if (chosenRole == "Admin") "admin" else "home"
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(products) { product ->
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = XovaPanel),
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier.size(76.dp).background(Color(0xFF23352A), RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) { Text(product.emoji, fontSize = 36.sp) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(product.name, fontWeight = FontWeight.Bold, color = XovaText)
+                            Text(product.category, color = XovaMuted, fontSize = 12.sp)
+                            Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Bold)
                         }
-                    )
-                    "admin" -> AdminScreen(productsCount = demoProducts.size, ordersCount = 0)
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun TopAppBarXova(title: String, onBack: () -> Unit) {
-    CenterAlignedTopAppBar(
-        title = { Text(title, fontWeight = FontWeight.Bold, letterSpacing = 2.sp) },
-        navigationIcon = {
-            if (title != "XOVA") IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back") }
-        },
-        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-            containerColor = Dark,
-            titleContentColor = Color.White,
-            navigationIconContentColor = Green
-        )
-    )
-}
-
-@Composable
-fun HomeScreen(onProduct: (Product) -> Unit, onAdmin: () -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Column(
-                Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(22.dp)).padding(22.dp)
-            ) {
-                Text("NEW COLLECTION", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(Modifier.height(8.dp))
-                Text("Discover Your\nElegance", fontSize = 30.sp, fontWeight = FontWeight.Bold, lineHeight = 36.sp)
-                Spacer(Modifier.height(8.dp))
-                Text("Jewellery that completes your style.", color = Color.LightGray)
-                Spacer(Modifier.height(18.dp))
-                Text("SHOP THE COLLECTION  →", color = Green, fontWeight = FontWeight.Bold)
-            }
-        }
-        item {
-            Text("SHOP BY CATEGORY", color = Green, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 10.dp)) {
-                listOf("Necklace", "Bracelet", "Earrings", "Ring").forEach {
-                    Surface(color = SurfaceDark, shape = RoundedCornerShape(30.dp)) {
-                        Text(it, Modifier.padding(horizontal = 12.dp, vertical = 9.dp), fontSize = 11.sp)
+                        FilledTonalIconButton(onClick = { onAdd(product) }) {
+                            Icon(Icons.Default.AddShoppingCart, contentDescription = "Add to cart")
+                        }
                     }
                 }
             }
-        }
-        item { Text("FEATURED PRODUCTS", fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        items(demoProducts) { product ->
-            ProductCard(product, onClick = { onProduct(product) })
-        }
-        item {
-            Text(
-                "Admin access: use Account tab. Demo login only — secure authentication will be connected in the next setup step.",
-                color = Color.LightGray,
-                fontSize = 11.sp
-            )
+            item {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onAdmin, modifier = Modifier.fillMaxWidth()) {
+                    Text("Admin Panel (Demo)")
+                }
+                Spacer(Modifier.height(20.dp))
+            }
         }
     }
 }
 
 @Composable
-fun ProductCard(product: Product, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp))
-            .clickable { onClick() }.padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            Modifier.size(76.dp).background(Color(0xFF26382D), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Default.Diamond, null, tint = Green, modifier = Modifier.size(34.dp)) }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(product.name, fontWeight = FontWeight.SemiBold)
-            Text(product.category, color = Color.LightGray, fontSize = 12.sp)
-            Text("৳${product.price}", color = Green, fontWeight = FontWeight.Bold)
-        }
-        Icon(Icons.Default.ChevronRight, null, tint = Green)
-    }
-}
-
-@Composable
-fun ProductDetails(product: Product, onAdd: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(
-            Modifier.fillMaxWidth().height(220.dp).background(SurfaceDark, RoundedCornerShape(22.dp)),
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Default.Diamond, null, tint = Green, modifier = Modifier.size(100.dp)) }
-        Text(product.name, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("৳${product.price}", color = Green, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text(product.description, color = Color.LightGray)
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-            Icon(Icons.Default.AddShoppingCart, null)
-            Spacer(Modifier.width(8.dp))
-            Text("ADD TO CART")
-        }
-    }
-}
-
-@Composable
-fun CartScreen(cart: List<Product>, onRemove: (Product) -> Unit, onCheckout: () -> Unit) {
+fun CartScreen(cart: List<Product>, onBack: () -> Unit, onRemove: (Product) -> Unit, onCheckout: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
+        TopBar("Your Cart", onBack)
         if (cart.isEmpty()) {
-            Text("Your cart is empty.", color = Color.LightGray)
+            Text("Your cart is empty.", color = XovaMuted, modifier = Modifier.padding(top = 30.dp))
         } else {
             LazyColumn(Modifier.weight(1f)) {
-                items(cart) { product ->
+                items(cart) { p ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(product.name, fontWeight = FontWeight.SemiBold)
-                            Text("৳${product.price}", color = Green)
+                        Text(p.emoji, fontSize = 28.sp)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(p.name, color = XovaText, fontWeight = FontWeight.Bold)
+                            Text("৳${p.price}", color = XovaGreen)
                         }
-                        TextButton(onClick = { onRemove(product) }) { Text("Remove", color = Color(0xFFFF8A80)) }
+                        IconButton(onClick = { onRemove(p) }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color(0xFFFF7777))
+                        }
                     }
-                    HorizontalDivider(color = SurfaceDark)
                 }
             }
-            val total = cart.sumOf { it.price }
-            Text("Total: ৳$total", fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Button(onClick = onCheckout, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                Text("CHECKOUT")
-            }
+            Text("Total: ৳${cart.sumOf { it.price }}", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Button(onClick = onCheckout, modifier = Modifier.fillMaxWidth()) { Text("Checkout • Cash on Delivery") }
         }
     }
 }
 
 @Composable
-fun CheckoutScreen(cart: List<Product>) {
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("") }
-    var submitted by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Cash on Delivery", color = Green, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        OutlinedTextField(name, { name = it }, label = { Text("Customer name") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(phone, { phone = it }, label = { Text("Mobile number") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(address, { address = it }, label = { Text("Delivery address") }, modifier = Modifier.fillMaxWidth())
-        Text("Payment method: Cash on Delivery")
+fun CheckoutScreen(
+    name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit,
+    address: String, onAddress: (String) -> Unit, total: Int, onBack: () -> Unit,
+    onPlaceOrder: () -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TopBar("Checkout", onBack)
+        Text("Customer information", color = XovaGreen, fontWeight = FontWeight.Bold)
+        OutlinedTextField(name, onName, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            phone, onPhone, label = { Text("Mobile number") }, modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
+        )
+        OutlinedTextField(address, onAddress, label = { Text("Full delivery address") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+        Text("Payment: Cash on Delivery", color = XovaText)
+        Text("Order total: ৳$total", color = XovaGreen, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         Button(
-            onClick = { submitted = name.isNotBlank() && phone.isNotBlank() && address.isNotBlank() && cart.isNotEmpty() },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Green)
-        ) { Text("PLACE DEMO ORDER") }
-        if (submitted) Text("Demo order details accepted. Online order saving will be enabled after backend setup.", color = Green)
+            onClick = onPlaceOrder,
+            enabled = name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Place Demo Order") }
+        Text("Demo only: this order is not sent to a real admin database yet.", color = XovaMuted, fontSize = 12.sp)
     }
 }
 
 @Composable
-fun LoginScreen(onLogin: (String, String, String) -> Unit) {
+fun LoginScreen(onBack: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf("Customer") }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Welcome to XOVA", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Sign in to continue", color = Color.LightGray)
-        OutlinedTextField(email, { email = it }, label = { Text("Email") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth())
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            FilterChip(selected = role == "Customer", onClick = { role = "Customer" }, label = { Text("Customer") })
-            Spacer(Modifier.width(8.dp))
-            FilterChip(selected = role == "Admin", onClick = { role = "Admin" }, label = { Text("Admin") })
-        }
-        Button(
-            onClick = { onLogin(email, password, role) },
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Green)
-        ) { Text("CONTINUE (DEMO)") }
-        Text("Important: This is a UI prototype. Do not use real passwords yet. Supabase authentication will be connected before launch.", color = Color(0xFFFFD180), fontSize = 12.sp)
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TopBar("Customer / Admin Login", onBack)
+        Text("XOVA Account", color = XovaGreen, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        OutlinedTextField(email, { email = it }, label = { Text("Email or phone") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(password, { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        Button(onClick = { }, modifier = Modifier.fillMaxWidth()) { Text("Login (Demo UI)") }
+        Text("Real login and secure accounts will need backend setup.", color = XovaMuted, fontSize = 12.sp)
     }
 }
 
 @Composable
-fun AdminScreen(productsCount: Int, ordersCount: Int) {
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("XOVA CONTROL CENTER", color = Green, fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Products", productsCount.toString(), Modifier.weight(1f))
-            StatCard("Orders", ordersCount.toString(), Modifier.weight(1f))
-        }
-        Text("Admin features planned for backend connection:", fontWeight = FontWeight.SemiBold)
-        listOf("Add / edit / delete products", "Manage customer orders", "Update order status", "View sales and inventory").forEach {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.CheckCircle, null, tint = Green)
-                Spacer(Modifier.width(8.dp))
-                Text(it)
-            }
-        }
-        Text("Admin screen is currently a prototype. Secure admin role and database access must be configured before launch.", color = Color(0xFFFFD180), fontSize = 12.sp)
+fun AdminScreen(onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TopBar("Admin Dashboard", onBack)
+        Text("XOVA ADMIN", color = XovaGreen, fontSize = 24.sp, fontWeight = FontWeight.Black)
+        Text("Products: ${demoProducts.size}", color = XovaText)
+        Text("Orders: 0", color = XovaText)
+        Text("This is a demo dashboard. Product editing and order management need a connected database.", color = XovaMuted)
     }
 }
 
 @Composable
-fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(modifier.background(SurfaceDark, RoundedCornerShape(16.dp)).padding(16.dp)) {
-        Text(label, color = Color.LightGray)
-        Text(value, fontSize = 28.sp, color = Green, fontWeight = FontWeight.Bold)
+fun ConfirmationScreen(message: String, onContinue: () -> Unit) {
+    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("✓", color = XovaGreen, fontSize = 64.sp, fontWeight = FontWeight.Black)
+        Text("Thank you!", color = XovaText, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text(message, color = XovaMuted)
+        Spacer(Modifier.height(20.dp))
+        Button(onClick = onContinue) { Text("Continue Shopping") }
+    }
+}
+
+@Composable
+fun TopBar(title: String, onBack: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = XovaGreen) }
+        Text(title, color = XovaText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
     }
 }
