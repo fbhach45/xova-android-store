@@ -295,72 +295,140 @@ fun ShopScreen(
     onWishlist: (Product) -> Unit,
     onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    var searchText by remember { mutableStateOf("") }
+    val filteredProducts = products.filter {
+        it.name.contains(searchText, ignoreCase = true) &&
+            (selectedCategory == "All" || it.category == selectedCategory)
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Column(Modifier.weight(1f)) {
-                Text("XOVA", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                Text("JEWELLERY • ELEGANCE EVERY DAY", color = XovaMuted, fontSize = 10.sp)
+                Text("XOVA", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("PREMIUM JEWELLERY", color = XovaMuted, fontSize = 10.sp, letterSpacing = 2.sp)
             }
-            TextButton(onClick = onLogin) { Text("Login", color = XovaText) }
             IconButton(onClick = onCart) {
                 BadgedBox(badge = { if (cartCount > 0) Badge { Text(cartCount.toString()) } }) {
                     Icon(Icons.Default.ShoppingBag, contentDescription = "Cart", tint = XovaGreen)
                 }
             }
         }
-        Spacer(Modifier.height(18.dp))
-        Text("Discover your shine.", color = XovaText, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-        Text("Premium looks. Everyday prices.", color = XovaMuted)
-        Spacer(Modifier.height(18.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = searchText,
+            onValueChange = { searchText = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            placeholder = { Text("Search jewellery, necklace, ring...") },
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = XovaGreen,
+                unfocusedBorderColor = Color(0xFF34463A),
+                focusedTextColor = XovaText,
+                unfocusedTextColor = XovaText,
+                cursorColor = XovaGreen
+            )
+        )
+        Spacer(Modifier.height(12.dp))
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF173322))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                Text("XOVA EXCLUSIVE", color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Spacer(Modifier.height(7.dp))
+                Text("Elegance in\nEvery Detail.", color = XovaText, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.height(6.dp))
+                Text("Discover your signature style with our premium collection.", color = Color(0xFFC5D8CB), fontSize = 12.sp)
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(color = XovaGreen, shape = RoundedCornerShape(50)) {
+                        Text("UP TO 50% OFF", color = XovaBlack, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("NEW COLLECTION  →", color = XovaGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Shop by Category", color = XovaText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("EXPLORE", color = XovaGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(9.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             categories.forEach { category ->
                 FilterChip(
                     selected = selectedCategory == category,
                     onClick = { onCategory(category) },
-                    label = { Text(category) },
+                    label = { Text(category, fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = XovaGreen,
                         selectedLabelColor = XovaBlack,
-                        labelColor = XovaText
+                        labelColor = XovaText,
+                        containerColor = XovaPanel
                     )
                 )
             }
         }
         Spacer(Modifier.height(8.dp))
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(products) { product ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Trending Products", color = XovaText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            Text("${filteredProducts.size} ITEMS", color = XovaMuted, fontSize = 10.sp)
+        }
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(top = 10.dp, bottom = 14.dp)
+        ) {
+            items(filteredProducts) { product ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = XovaPanel),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(76.dp).background(Color(0xFF23352A), RoundedCornerShape(16.dp)),
+                            Modifier.size(82.dp).background(Color(0xFF22362A), RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center
-                        ) { Text(product.emoji, fontSize = 36.sp) }
+                        ) {
+                            Text(product.emoji, fontSize = 39.sp)
+                        }
                         Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(product.name, fontWeight = FontWeight.Bold, color = XovaText)
-                            Text(product.category, color = XovaMuted, fontSize = 12.sp)
-                            Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Bold)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(product.category.uppercase(), color = XovaGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                            Text(product.name, color = XovaText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                            Text("Cash on Delivery available", color = XovaMuted, fontSize = 10.sp)
                         }
-                        IconButton(onClick = { onWishlist(product) }) {
-                            Icon(Icons.Default.FavoriteBorder, contentDescription = "Add to wishlist", tint = XovaGreen)
-                        }
-                        FilledTonalIconButton(onClick = { onAdd(product) }) {
-                            Icon(Icons.Default.AddShoppingCart, contentDescription = "Add to cart")
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            IconButton(onClick = { onWishlist(product) }) {
+                                Icon(Icons.Default.FavoriteBorder, contentDescription = "Add to wishlist", tint = XovaGreen)
+                            }
+                            FilledTonalIconButton(
+                                onClick = { onAdd(product) },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = XovaGreen,
+                                    contentColor = XovaBlack
+                                )
+                            ) {
+                                Icon(Icons.Default.AddShoppingCart, contentDescription = "Add to cart")
+                            }
                         }
                     }
                 }
             }
             item {
-                Spacer(Modifier.height(16.dp))
                 Text(
                     "Developed by ASIF ARIYAN",
                     color = XovaMuted,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    fontSize = 11.sp
                 )
             }
         }
