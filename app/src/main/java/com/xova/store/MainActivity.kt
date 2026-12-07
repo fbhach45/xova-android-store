@@ -11,6 +11,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddShoppingCart
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ShoppingBag
@@ -59,7 +64,9 @@ fun XovaApp() {
     val context = LocalContext.current
     var selectedCategory by remember { mutableStateOf("All") }
     var cart by remember { mutableStateOf(listOf<Product>()) }
-    var screen by remember { mutableStateOf("shop") }
+    var wishlist by remember { mutableStateOf(listOf<Product>()) }
+    var route by remember { mutableStateOf("welcome") }
+    var selectedTab by remember { mutableStateOf("Home") }
     var customerName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
@@ -80,48 +87,202 @@ fun XovaApp() {
         )
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = XovaBlack) {
-            when (screen) {
-                "cart" -> CartScreen(
-                    cart = cart,
-                    onBack = { screen = "shop" },
-                    onRemove = { product -> cart = cart - product },
-                    onCheckout = { screen = "checkout" }
+            when (route) {
+                "welcome" -> WelcomeScreen(
+                    onSignUp = { route = "auth_signup" },
+                    onLogin = { route = "auth_login" }
+                )
+                "auth_signup", "auth_login" -> LoginScreen(
+                    context = context,
+                    initialSignUp = route == "auth_signup",
+                    onBack = { route = "welcome" },
+                    onAuthSuccess = { route = "store"; selectedTab = "Home" }
                 )
                 "checkout" -> CheckoutScreen(
                     name = customerName, onName = { customerName = it },
                     phone = phone, onPhone = { phone = it },
                     address = address, onAddress = { address = it },
                     total = cart.sumOf { it.price },
-                    onBack = { screen = "cart" },
+                    onBack = { route = "store"; selectedTab = "Cart" },
                     onPlaceOrder = {
                         message = "Demo order received! Cash on Delivery."
                         cart = emptyList()
-                        screen = "confirmation"
+                        route = "confirmation"
                     }
                 )
-                "login" -> LoginScreen(
-                    context = context,
-                    onBack = { screen = "shop" },
-                    onAuthSuccess = { screen = "shop" }
-                )
-                "admin" -> AdminScreen(onBack = { screen = "shop" })
                 "confirmation" -> ConfirmationScreen(message) {
                     message = ""
-                    screen = "shop"
+                    route = "store"
+                    selectedTab = "Home"
                 }
-                else -> ShopScreen(
-                    categories = categories,
-                    selectedCategory = selectedCategory,
-                    onCategory = { selectedCategory = it },
-                    products = visibleProducts,
-                    cartCount = cart.size,
-                    onAdd = { cart = cart + it },
-                    onCart = { screen = "cart" },
-                    onLogin = { screen = "login" },
-                    onAdmin = { screen = "admin" }
-                )
+                else -> Scaffold(
+                    containerColor = XovaBlack,
+                    bottomBar = {
+                        NavigationBar(containerColor = XovaPanel) {
+                            val tabs = listOf(
+                                Triple("Home", Icons.Default.Home, "Home"),
+                                Triple("Categories", Icons.Default.GridView, "Categories"),
+                                Triple("Cart", Icons.Default.ShoppingCart, "Cart"),
+                                Triple("Wishlist", Icons.Default.FavoriteBorder, "Wishlist"),
+                                Triple("Account", Icons.Default.Person, "Account")
+                            )
+                            tabs.forEach { (label, icon, tab) ->
+                                NavigationBarItem(
+                                    selected = selectedTab == tab,
+                                    onClick = { selectedTab = tab },
+                                    icon = {
+                                        if (tab == "Cart" && cart.isNotEmpty()) {
+                                            BadgedBox(badge = { Badge { Text(cart.size.toString()) } }) {
+                                                Icon(icon, contentDescription = label)
+                                            }
+                                        } else {
+                                            Icon(icon, contentDescription = label)
+                                        }
+                                    },
+                                    label = { Text(label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = XovaGreen,
+                                        selectedTextColor = XovaGreen,
+                                        indicatorColor = Color(0xFF23352A),
+                                        unselectedIconColor = XovaMuted,
+                                        unselectedTextColor = XovaMuted
+                                    )
+                                )
+                            }
+                        }
+                    }
+                ) { innerPadding ->
+                    Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                        when (selectedTab) {
+                            "Home" -> ShopScreen(
+                                categories = categories,
+                                selectedCategory = selectedCategory,
+                                onCategory = { selectedCategory = it },
+                                products = demoProducts,
+                                cartCount = cart.size,
+                                onAdd = { cart = cart + it },
+                                onCart = { selectedTab = "Cart" },
+                                onLogin = { selectedTab = "Account" },
+                                onAdmin = { }
+                            )
+                            "Categories" -> ShopScreen(
+                                categories = categories,
+                                selectedCategory = selectedCategory,
+                                onCategory = { selectedCategory = it },
+                                products = visibleProducts,
+                                cartCount = cart.size,
+                                onAdd = { cart = cart + it },
+                                onCart = { selectedTab = "Cart" },
+                                onLogin = { selectedTab = "Account" },
+                                onAdmin = { }
+                            )
+                            "Cart" -> CartScreen(
+                                cart = cart,
+                                onBack = { selectedTab = "Home" },
+                                onRemove = { product -> cart = cart - product },
+                                onCheckout = { route = "checkout" }
+                            )
+                            "Wishlist" -> WishlistScreen(
+                                products = wishlist,
+                                onBack = { selectedTab = "Home" },
+                                onRemove = { product -> wishlist = wishlist - product },
+                                onAddToCart = { product -> cart = cart + product }
+                            )
+                            else -> AccountScreen(
+                                customerName = customerName,
+                                phone = phone,
+                                onOrders = { message = "Your order history will appear here after the order database is connected." },
+                                onLogout = { route = "welcome"; selectedTab = "Home" }
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+fun WelcomeScreen(onSignUp: () -> Unit, onLogin: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(XovaBlack).padding(26.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.weight(1f))
+        Text("XOVA", color = XovaGreen, fontSize = 54.sp, fontWeight = FontWeight.Black)
+        Text("JEWELLERY", color = XovaText, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
+        Spacer(Modifier.height(28.dp))
+        Text("WELCOME TO XOVA", color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("Premium Jewellery Shopping", color = XovaMuted, fontSize = 14.sp)
+        Spacer(Modifier.height(38.dp))
+        Button(onClick = onSignUp, modifier = Modifier.fillMaxWidth()) {
+            Text("CREATE ACCOUNT")
+        }
+        OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) {
+            Text("LOGIN", color = XovaGreen)
+        }
+        Spacer(Modifier.weight(1f))
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, fontSize = 12.sp)
+    }
+}
+
+@Composable
+fun WishlistScreen(
+    products: List<Product>,
+    onBack: () -> Unit,
+    onRemove: (Product) -> Unit,
+    onAddToCart: (Product) -> Unit
+) {
+    Column(Modifier.fillMaxSize().padding(18.dp)) {
+        TopBar("My Wishlist", onBack)
+        if (products.isEmpty()) {
+            Text("Your wishlist is empty.", color = XovaMuted, modifier = Modifier.padding(top = 24.dp))
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(products) { product ->
+                    Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(product.emoji, fontSize = 28.sp)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(product.name, color = XovaText, fontWeight = FontWeight.Bold)
+                                Text("৳${product.price}", color = XovaGreen)
+                            }
+                            TextButton(onClick = { onAddToCart(product) }) { Text("Add to Cart") }
+                            IconButton(onClick = { onRemove(product) }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color(0xFFFF7777))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+@Composable
+fun AccountScreen(
+    customerName: String,
+    phone: String,
+    onOrders: () -> Unit,
+    onLogout: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text("My Account", color = XovaText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(if (customerName.isBlank()) "Welcome to XOVA" else customerName, color = XovaGreen, fontSize = 20.sp)
+        if (phone.isNotBlank()) Text(phone, color = XovaMuted)
+        OutlinedButton(onClick = onOrders, modifier = Modifier.fillMaxWidth()) { Text("My Orders") }
+        OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
+        Spacer(Modifier.weight(1f))
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
