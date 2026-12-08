@@ -76,6 +76,8 @@ fun XovaApp() {
     var storeProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
     var checkoutBusy by remember { mutableStateOf(false) }
     var adminTapCount by remember { mutableIntStateOf(0) }
+    var orderHistory by remember { mutableStateOf<List<String>>(emptyList()) }
+    var orderHistoryMessage by remember { mutableStateOf("") }
 
     val categories = listOf("All", "Necklace", "Bracelet", "Earrings", "Ring")
     val catalogue = storeProducts.ifEmpty { demoProducts }
@@ -219,8 +221,22 @@ fun XovaApp() {
                             else -> AccountScreen(
                                 customerName = customerName,
                                 phone = phone,
-                                onOrders = { message = "Your order history will appear here after the order database is connected." },
-                                onLogout = { route = "welcome"; selectedTab = "Home" }
+                                orders = orderHistory,
+                                ordersMessage = orderHistoryMessage,
+                                onOrders = {
+                                    orderHistoryMessage = "Loading your orders..."
+                                    XovaApi.loadMyOrders(context) { rows, error ->
+                                        orderHistory = rows.orEmpty()
+                                        orderHistoryMessage = error ?: if (rows.isNullOrEmpty()) "You have not placed any orders yet." else ""
+                                    }
+                                },
+                                onLogout = {
+                                    context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                    customerName = ""
+                                    phone = ""
+                                    route = "welcome"
+                                    selectedTab = "Home"
+                                }
                             )
                         }
                     }
@@ -297,6 +313,8 @@ fun WishlistScreen(
 fun AccountScreen(
     customerName: String,
     phone: String,
+    orders: List<String>,
+    ordersMessage: String,
     onOrders: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -307,7 +325,13 @@ fun AccountScreen(
         Text("My Account", color = XovaText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(if (customerName.isBlank()) "Welcome to XOVA" else customerName, color = XovaGreen, fontSize = 20.sp)
         if (phone.isNotBlank()) Text(phone, color = XovaMuted)
-        OutlinedButton(onClick = onOrders, modifier = Modifier.fillMaxWidth()) { Text("My Orders") }
+        OutlinedButton(onClick = onOrders, modifier = Modifier.fillMaxWidth()) { Text("Refresh My Orders") }
+        if (ordersMessage.isNotBlank()) Text(ordersMessage, color = XovaMuted)
+        orders.forEach { order ->
+            Card(colors = CardDefaults.cardColors(containerColor = XovaPanel), modifier = Modifier.fillMaxWidth()) {
+                Text(order, color = XovaText, modifier = Modifier.padding(14.dp))
+            }
+        }
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
         Spacer(Modifier.weight(1f))
         Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
