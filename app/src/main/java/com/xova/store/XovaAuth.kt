@@ -90,7 +90,7 @@ object XovaAuth {
                     val accessToken = result?.optString("access_token").orEmpty()
                     val nextRefreshToken = result?.optString("refresh_token").orEmpty()
                     if (it.isSuccessful && accessToken.isNotBlank() && nextRefreshToken.isNotBlank()) {
-                        val user = result.optJSONObject("user")
+                        val user = result?.optJSONObject("user")
                         val metadata = user?.optJSONObject("user_metadata")
                         val editor = prefs.edit()
                             .putString("access_token", accessToken)
