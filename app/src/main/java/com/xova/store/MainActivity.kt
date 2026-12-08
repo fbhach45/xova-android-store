@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -44,7 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -933,7 +934,7 @@ fun ShopScreen(
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = null, tint = XovaMuted, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Search, contentDescription = null, tint = XovaMuted, modifier = Modifier.size(16.dp))
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text(suggestion.name, color = XovaText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                                 Text("${suggestion.category} · ৳${suggestion.offerPrice}", color = XovaMuted, fontSize = 11.sp)
