@@ -1098,6 +1098,12 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
             TextButton(onClick = { reload() }) { Text("Refresh", color = XovaGreen) }
             TextButton(onClick = onLogout) { Text("Logout", color = Color(0xFFFF7777)) }
         }
+        OutlinedButton(
+            onClick = { section = "Branding" },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("LOGO & HOME BANNER SETTINGS", color = XovaGreen, fontWeight = FontWeight.Bold)
+        }
         Text("Products: ${products.size}   Orders: ${orders.size}   Customers: ${customers.size}", color = XovaMuted, fontSize = 12.sp)
         when (section) {
             "Overview" -> {
