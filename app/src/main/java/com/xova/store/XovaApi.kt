@@ -157,8 +157,23 @@ object XovaApi {
             override fun onResponse(call: Call, response: Response) {
                 response.use {
                     val body = it.body?.string().orEmpty()
-                    val admin = runCatching { JSONArray(body).optJSONObject(0)?.optString("role") == "admin" }.getOrDefault(false)
-                    main.post { callback(admin, if (it.isSuccessful) null else "Admin verification failed.") }
+                    if (!it.isSuccessful) {
+                        val detail = runCatching {
+                            val json = JSONObject(body)
+                            json.optString("message").ifBlank { json.optString("details") }
+                        }.getOrDefault("")
+                        val message = "Admin verification failed (HTTP ${it.code}). " +
+                            detail.takeIf { value -> value.isNotBlank() } .orEmpty()
+                        main.post { callback(false, message) }
+                        return
+                    }
+                    val role = runCatching {
+                        JSONArray(body).optJSONObject(0)?.optString("role")?.trim()?.lowercase()
+                    }.getOrNull()
+                    val admin = role == "admin"
+                    val message = if (admin) null else
+                        "এই অ্যাকাউন্টের Admin role পাওয়া যায়নি (role: ${role ?: "not found"}). Supabase profiles-এ এই login account-এর user ID-এর role admin করতে হবে।"
+                    main.post { callback(admin, message) }
                 }
             }
         })
