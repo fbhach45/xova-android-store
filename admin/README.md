@@ -23,6 +23,6 @@ This folder contains the computer/browser admin dashboard for the XOVA Android j
 - Order list, delivery-charge display and status updates.
 - Customer list.
 - Total, today, monthly and delivered sales metrics.
-- App logo and home-banner upload/settings.
+- App logo and three home-banner upload/settings (synchronized with the Android auto-slider).
 
 The dashboard requires the existing Supabase schema and Storage bucket `xova-product-images`.
