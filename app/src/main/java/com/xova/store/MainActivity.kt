@@ -85,7 +85,7 @@ fun XovaApp() {
     var selectedCategory by remember { mutableStateOf("All") }
     var cart by remember { mutableStateOf(listOf<Product>()) }
     var wishlist by remember { mutableStateOf(listOf<Product>()) }
-    var route by remember { mutableStateOf("welcome") }
+    var route by remember { mutableStateOf("session_check") }
     var selectedTab by remember { mutableStateOf("Home") }
     var customerName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -139,7 +139,20 @@ fun XovaApp() {
             finishOneLoad()
         }
     }
-    LaunchedEffect(Unit) { refreshStoreData() }
+    LaunchedEffect(Unit) {
+        refreshStoreData()
+        XovaAuth.restoreSession(context) { restored ->
+            if (restored) {
+                val session = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+                customerName = session.getString("customer_name", "").orEmpty()
+                phone = session.getString("customer_phone", "").orEmpty()
+                route = "store"
+                selectedTab = "Home"
+            } else {
+                route = "welcome"
+            }
+        }
+    }
 
     BackHandler(enabled = route != "welcome") {
         when (route) {
@@ -192,6 +205,12 @@ fun XovaApp() {
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = XovaBlack) {
             when (route) {
+                "session_check" -> Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(color = XovaGreen)
+                }
                 "welcome" -> WelcomeScreen(
                     logoUrl = appLogoUrl,
                     heroImageUrl = homeBannerImageUrls.firstOrNull() ?: homeBannerImageUrl,
