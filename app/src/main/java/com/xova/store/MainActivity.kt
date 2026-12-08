@@ -1099,12 +1099,19 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
     }
     LaunchedEffect(Unit) { reload() }
 
-    Column(Modifier.fillMaxSize().padding(16.dp).then(if (section == "Products" || section == "Branding") Modifier.verticalScroll(rememberScrollState()) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    fun openDatabasePage(page: String) {
+        val url = "https://supabase.com/dashboard/project/lgncfjgqvztwzuytwsic/$page"
+        runCatching {
+            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        }.onFailure { status = "লিংক খোলা যায়নি: ${it.message.orEmpty()}" }
+    }
+
+    Column(Modifier.fillMaxSize().padding(16.dp).then(if (section == "Products" || section == "Branding" || section == "Database") Modifier.verticalScroll(rememberScrollState()) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TopBar("Admin Dashboard", onBack)
         Text("XOVA ADMIN CONTROL", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Overview", "Products", "Orders", "Customers", "Branding").forEach { tab ->
+                listOf("Overview", "Products", "Orders", "Customers", "Branding", "Database").forEach { tab ->
                     FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
                 }
             }
@@ -1299,6 +1306,35 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                         }
                     }
                 }
+            }
+            "Database" -> {
+                Text("SUPABASE DATABASE MANAGEMENT", color = XovaGreen, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                Text("নিচের অপশনগুলো Supabase Dashboard-এ খুলবে। প্রয়োজন হলে Supabase account দিয়ে আবার sign in করতে হবে।", color = XovaMuted, fontSize = 12.sp)
+                val databasePages = listOf(
+                    "Schema Visualizer" to "database/schemas",
+                    "Tables" to "database/tables",
+                    "Functions" to "database/functions",
+                    "Triggers" to "database/triggers/data",
+                    "Enumerated Types" to "database/types",
+                    "Extensions" to "database/extensions",
+                    "Indexes" to "database/indexes",
+                    "Publications" to "database/publications",
+                    "Policies" to "database/policies",
+                    "Roles" to "database/roles",
+                    "Database Settings" to "database/settings",
+                    "Pipelines" to "database/pipelines",
+                    "Backups" to "database/backups/scheduled",
+                    "Migrations" to "database/migrations"
+                )
+                databasePages.forEach { (label, page) ->
+                    OutlinedButton(
+                        onClick = { openDatabasePage(page) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(label, color = XovaText)
+                    }
+                }
+                Text("সতর্কতা: Database schema, policies, roles বা migrations পরিবর্তনের আগে backup ও SQL যাচাই করে নিও।", color = Color(0xFFFFC46B), fontSize = 12.sp)
             }
             "Branding" -> {
                 OutlinedTextField(logoImage, { logoImage = it }, label = { Text("App logo image URL") }, modifier = Modifier.fillMaxWidth())
