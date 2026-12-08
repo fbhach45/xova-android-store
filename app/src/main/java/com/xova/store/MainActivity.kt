@@ -1231,7 +1231,14 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                             Text("Order #${order.id.take(8).uppercase()} · ৳${order.total}", color = XovaGreen, fontWeight = FontWeight.Bold)
                             Text("${order.customerName} · ${order.phone}", color = XovaText)
                             Text(order.address, color = XovaMuted, fontSize = 12.sp)
+                            if (order.items.isNotEmpty()) {
+                                Text("ORDER ITEMS", color = XovaGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                order.items.forEach { item ->
+                                    Text("• ${item.name} × ${item.quantity} — ৳${item.lineTotal}", color = XovaText, fontSize = 12.sp)
+                                }
+                            }
                             Text("Delivery charge: ৳${order.deliveryCharge}", color = XovaMuted, fontSize = 12.sp)
+                            Text("Placed: ${order.createdAt}", color = XovaMuted, fontSize = 11.sp)
                             Text("Status: ${order.status}", color = XovaMuted)
                             Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                                 listOf("Confirmed", "Processing", "Shipped", "Delivered", "Cancelled", "Returned").forEach { next ->
