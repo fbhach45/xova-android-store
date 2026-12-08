@@ -4,6 +4,12 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -123,6 +129,7 @@ fun XovaApp() {
                     context = context,
                     initialSignUp = route == "auth_signup",
                     onBack = { route = "welcome" },
+                    onAdminLogin = { route = "admin_login" },
                     onAuthSuccess = {
                         val session = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
                         customerName = session.getString("customer_name", "").orEmpty()
@@ -131,6 +138,12 @@ fun XovaApp() {
                         selectedTab = "Home"
                     }
                 )
+                "admin_login" -> AdminLoginScreen(
+                    context = context,
+                    onBack = { route = "auth_login" },
+                    onAdminSuccess = { route = "admin" }
+                )
+                "admin" -> AdminScreen(onBack = { route = "store"; selectedTab = "Home" })
                 "checkout" -> CheckoutScreen(
                     name = customerName, onName = { customerName = it },
                     phone = phone, onPhone = { phone = it },
@@ -440,7 +453,13 @@ fun AccountScreen(
 
 @Composable
 fun ShopScreen(
-    categories: List<String>, selectedCategory: String, onCategory: (String) -> Unit,
+    categories: List<String>,
+    logoUrl: String?,
+    bannerImageUrl: String?,
+    bannerTitle: String,
+    bannerSubtitle: String,
+    bannerBadge: String,
+    selectedCategory: String, onCategory: (String) -> Unit,
     products: List<Product>, cartCount: Int, onAdd: (Product) -> Unit,
     onWishlist: (Product) -> Unit,
     onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit
@@ -663,6 +682,7 @@ fun LoginScreen(
     context: android.content.Context,
     initialSignUp: Boolean,
     onBack: () -> Unit,
+    onAdminLogin: () -> Unit,
     onAuthSuccess: () -> Unit
 ) {
     var isSignUp by remember { mutableStateOf(initialSignUp) }
@@ -678,16 +698,31 @@ fun LoginScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TopBar("XOVA Account", onBack)
-        Text(
-            "WELCOME TO XOVA JEWELLERY",
-            color = XovaGreen,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Black
+        val entrance = rememberInfiniteTransition(label = "authGlow")
+        val glowAlpha by entrance.animateFloat(
+            initialValue = 0.72f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1500), repeatMode = RepeatMode.Reverse),
+            label = "authGlowAlpha"
         )
-        Text(
-            "Create your account or login to continue.",
-            color = XovaMuted
-        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF173322))
+        ) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                AsyncImage(
+                    model = "https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=900",
+                    contentDescription = "XOVA jewellery shopping",
+                    modifier = Modifier.fillMaxWidth().height(118.dp).alpha(glowAlpha),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.height(10.dp))
+                Text("WELCOME TO XOVA JEWELLERY", color = XovaGreen, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                Text("Discover your signature style.", color = XovaMuted, fontSize = 12.sp)
+            }
+        }
+        Text("Create your account or login to continue.", color = XovaMuted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = !isSignUp,
@@ -778,11 +813,66 @@ fun LoginScreen(
         if (status.isNotBlank()) {
             Text(status, color = if (status.contains("successful", true) || status.contains("submitted", true)) XovaGreen else XovaMuted)
         }
+        OutlinedButton(onClick = onAdminLogin, modifier = Modifier.fillMaxWidth()) {
+            Text("ADMIN LOGIN", color = XovaGreen, fontWeight = FontWeight.Bold)
+        }
         Text(
             "Sign up and login with your mobile number and password. No SMS or OTP is needed.",
             color = XovaMuted,
             fontSize = 12.sp
         )
+    }
+}
+
+
+@Composable
+fun AdminLoginScreen(
+    context: android.content.Context,
+    onBack: () -> Unit,
+    onAdminSuccess: () -> Unit
+) {
+    var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        TopBar("XOVA Admin Login", onBack)
+        Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = XovaPanel), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("ADMIN ACCESS", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                Text("শুধু অনুমোদিত Admin অ্যাকাউন্ট প্রবেশ করতে পারবে।", color = XovaMuted)
+                OutlinedTextField(phone, { phone = it }, label = { Text("Admin mobile number") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+                OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(), singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Button(onClick = {
+                    if (phone.isBlank() || password.isBlank()) {
+                        status = "মোবাইল নম্বর ও পাসওয়ার্ড দাও।"
+                    } else {
+                        busy = true
+                        status = "Admin access যাচাই হচ্ছে..."
+                        XovaAuth.signIn(context, phone, password) { ok, result ->
+                            if (!ok) {
+                                busy = false
+                                status = result
+                            } else {
+                                XovaApi.isAdmin(context) { allowed, error ->
+                                    busy = false
+                                    if (allowed) {
+                                        status = "Admin login successful."
+                                        onAdminSuccess()
+                                    } else {
+                                        context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                                        status = error ?: "এই অ্যাকাউন্টে Admin permission নেই।"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (busy) "Please wait..." else "LOGIN AS ADMIN")
+                }
+                if (status.isNotBlank()) Text(status, color = XovaGreen)
+            }
+        }
     }
 }
 
