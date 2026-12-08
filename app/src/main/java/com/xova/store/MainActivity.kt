@@ -978,6 +978,19 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                     OutlinedTextField(stock, { stock = it }, label = { Text("Stock") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
                 OutlinedTextField(imageUrl, { imageUrl = it }, label = { Text("Product photo URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedButton(
+                    onClick = { productImagePicker.launch("image/*") },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (busy) "UPLOADING PHOTO..." else "UPLOAD PRODUCT PHOTO FROM GALLERY") }
+                if (imageUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = "Selected product photo",
+                        modifier = Modifier.fillMaxWidth().height(150.dp),
+                        contentScale = ContentScale.Crop
+                    )
+                }
                 OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Button(onClick = {
                     val p = price.toIntOrNull()
