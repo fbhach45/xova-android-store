@@ -132,7 +132,12 @@ object XovaApi {
     }
 
     fun loadMyOrders(context: Context, callback: (List<String>?, String?) -> Unit) {
-        val req = request(context, "rest/v1/orders?select=id,total,status,created_at&order=created_at.desc")
+        val userId = context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("user_id", null)
+        if (userId.isNullOrBlank()) {
+            callback(null, "Please login to view your order history.")
+            return
+        }
+        val req = request(context, "rest/v1/orders?select=id,total,status,created_at&user_id=eq.$userId&order=created_at.desc")
             .get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
