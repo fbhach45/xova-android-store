@@ -49,6 +49,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import org.json.JSONArray
+import org.json.JSONObject
 import androidx.compose.ui.layout.ContentScale
 
 private val XovaBlack = Color(0xFF090D0B)
@@ -121,6 +123,16 @@ fun XovaApp() {
     var selectedCategory by remember { mutableStateOf("All") }
     var cart by remember { mutableStateOf(listOf<Product>()) }
     var wishlist by remember { mutableStateOf(readWishlist(context)) }
+    fun toggleWishlist(product: Product) {
+        val exists = wishlist.any { existing ->
+            if (product.id.isNullOrBlank()) existing == product else existing.id == product.id
+        }
+        val updated = if (exists) wishlist.filterNot { existing ->
+            if (product.id.isNullOrBlank()) existing == product else existing.id == product.id
+        } else wishlist + product
+        wishlist = updated
+        writeWishlist(context, updated)
+    }
     var route by remember { mutableStateOf("session_check") }
     var selectedTab by remember { mutableStateOf("Home") }
     var customerName by remember { mutableStateOf("") }
@@ -403,11 +415,7 @@ fun XovaApp() {
                                 products = storeProducts.ifEmpty { demoProducts },
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
-                                onWishlist = { product ->
-                                    val updated = if (wishlist.any { if (product.id.isNullOrBlank()) it == product else it.id == product.id }) wishlist else wishlist + product
-                                    wishlist = updated
-                                    writeWishlist(context, updated)
-                                },
+                                onWishlist = { product -> toggleWishlist(product) },
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
                                 onAdmin = { },
@@ -430,7 +438,7 @@ fun XovaApp() {
                                 products = visibleProducts,
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
-                                onWishlist = { product -> if (product !in wishlist) wishlist = wishlist + product },
+                                onWishlist = { product -> toggleWishlist(product) },
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
                                 onAdmin = { },
@@ -670,22 +678,37 @@ fun WishlistScreen(
     onRemove: (Product) -> Unit,
     onAddToCart: (Product) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
+    Column(Modifier.fillMaxSize().background(XovaBlack).padding(horizontal = 18.dp)) {
         TopBar("My Wishlist", onBack)
         if (products.isEmpty()) {
-            Text("Your wishlist is empty.", color = XovaMuted, modifier = Modifier.padding(top = 24.dp))
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.FavoriteBorder, contentDescription = null, tint = XovaGreen, modifier = Modifier.size(48.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Your wishlist is empty.", color = XovaMuted)
+                    Text("Tap the heart on a product to save it here.", color = XovaMuted, fontSize = 12.sp)
+                }
+            }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(products) { product ->
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(vertical = 12.dp)
+            ) {
+                items(products, key = { it.id ?: "${it.name}-${it.category}-${it.price}" }) { product ->
                     Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
                         Row(
                             Modifier.fillMaxWidth().padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(product.emoji, fontSize = 28.sp)
+                            if (!product.imageUrl.isNullOrBlank()) {
+                                AsyncImage(model = product.imageUrl, contentDescription = product.name, modifier = Modifier.size(58.dp), contentScale = ContentScale.Crop)
+                            } else {
+                                Text(product.emoji, fontSize = 28.sp)
+                            }
                             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                 Text(product.name, color = XovaText, fontWeight = FontWeight.Bold)
-                                Text("৳${product.price}", color = XovaGreen)
+                                Text("৳${product.offerPrice}", color = XovaGreen)
                             }
                             TextButton(onClick = { onAddToCart(product) }, enabled = !product.id.isNullOrBlank()) { Text("Add to Cart") }
                             IconButton(onClick = { onRemove(product) }) {
@@ -696,8 +719,7 @@ fun WishlistScreen(
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally).padding(vertical = 10.dp), fontSize = 11.sp)
     }
 }
 
