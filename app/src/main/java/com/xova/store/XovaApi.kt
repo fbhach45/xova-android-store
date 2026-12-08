@@ -212,8 +212,19 @@ object XovaApi {
                 response.use {
                     val body = it.body?.string().orEmpty()
                     val success = it.isSuccessful
-                    val message = if (success) "Your COD order has been placed successfully. Order ID: $body"
-                    else runCatching { JSONObject(body).optString("message").ifBlank { JSONObject(body).optString("details") } }.getOrDefault("").ifBlank { "Order failed (HTTP ${it.code}). Please try again." }
+                    val message = if (success) {
+                        val orderId = runCatching { body.trim().removeSurrounding("\\\"") }.getOrDefault(body)
+                        "Your COD order has been placed successfully. Order ID: $orderId"
+                    } else {
+                        val detail = runCatching {
+                            val error = JSONObject(body)
+                            listOf("message", "details", "hint", "code")
+                                .map { key -> error.optString(key).takeIf { value -> value.isNotBlank() && value != "null" } }
+                                .filterNotNull().joinToString(" — ")
+                        }.getOrDefault("")
+                        "Order failed (HTTP ${it.code}). " +
+                            detail.ifBlank { body.take(300).ifBlank { "Please try again." } }
+                    }
                     main.post { callback(success, message) }
                 }
             }
