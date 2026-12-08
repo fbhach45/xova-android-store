@@ -50,7 +50,7 @@ private val XovaGreen = Color(0xFF39D98A)
 private val XovaText = Color(0xFFF2F7F3)
 private val XovaMuted = Color(0xFF9AA79F)
 
-data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null)
+data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null, val description: String = "", val stock: Int = 99)
 
 private val demoProducts = listOf(
     Product("Golden Heart Necklace", "Necklace", 450, "💛"),
@@ -96,6 +96,7 @@ fun XovaApp() {
     var adminTapCount by remember { mutableIntStateOf(0) }
     var orderHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var orderHistoryMessage by remember { mutableStateOf("") }
+    var selectedProduct by remember { mutableStateOf<Product?>(null) }
 
     val categories = listOf("All", "Necklace", "Bracelet", "Earrings", "Ring")
     val catalogue = storeProducts.ifEmpty { demoProducts }
@@ -111,7 +112,7 @@ fun XovaApp() {
         }
         XovaApi.loadProducts(context) { loaded, _ ->
             if (!loaded.isNullOrEmpty()) {
-                storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl) }
+                storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl, it.description, it.stock) }
             }
         }
     }
@@ -153,6 +154,19 @@ fun XovaApp() {
                     onAdminSuccess = { route = "admin" }
                 )
                 "admin" -> AdminScreen(context = context, onBack = { route = "store"; selectedTab = "Home" })
+                "product_detail" -> selectedProduct?.let { product ->
+                    ProductDetailScreen(
+                        product = product,
+                        onBack = { route = "store"; selectedTab = "Home" },
+                        onAddToCart = { cart = cart + product; route = "store"; selectedTab = "Cart" },
+                        onBuyNow = {
+                            cart = listOf(product)
+                            val token = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+                                .getString("access_token", null)
+                            route = if (token.isNullOrBlank()) "auth_login" else "checkout"
+                        }
+                    )
+                } ?: run { route = "store" }
                 "checkout" -> CheckoutScreen(
                     name = customerName, onName = { customerName = it },
                     phone = phone, onPhone = { phone = it },
@@ -239,7 +253,8 @@ fun XovaApp() {
                                 onWishlist = { product -> if (product !in wishlist) wishlist = wishlist + product },
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
-                                onAdmin = { }
+                                onAdmin = { },
+                                onDetails = { product -> selectedProduct = product; route = "product_detail" }
                             )
                             "Categories" -> ShopScreen(
                                 categories = categories,
@@ -256,7 +271,8 @@ fun XovaApp() {
                                 onWishlist = { product -> if (product !in wishlist) wishlist = wishlist + product },
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
-                                onAdmin = { }
+                                onAdmin = { },
+                                onDetails = { product -> selectedProduct = product; route = "product_detail" }
                             )
                             "Cart" -> CartScreen(
                                 cart = cart,
@@ -476,7 +492,8 @@ fun ShopScreen(
     selectedCategory: String, onCategory: (String) -> Unit,
     products: List<Product>, cartCount: Int, onAdd: (Product) -> Unit,
     onWishlist: (Product) -> Unit,
-    onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit
+    onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit,
+    onDetails: (Product) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
     val filteredProducts = products.filter {
@@ -608,13 +625,15 @@ fun ShopScreen(
                             Text(product.category.uppercase(), color = XovaGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                             Text(product.name, color = XovaText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                            Text("Cash on Delivery available", color = XovaMuted, fontSize = 10.sp)
+                            Text(if (product.stock > 0) "Stock: ${product.stock} · COD available" else "Out of stock", color = if (product.stock > 0) XovaMuted else Color(0xFFFF7777), fontSize = 10.sp)
+                            TextButton(onClick = { onDetails(product) }) { Text("View details", color = XovaGreen, fontSize = 11.sp) }
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             IconButton(onClick = { onWishlist(product) }) {
                                 Icon(Icons.Default.FavoriteBorder, contentDescription = "Add to wishlist", tint = XovaGreen)
                             }
                             FilledTonalIconButton(
+                                enabled = product.stock > 0,
                                 onClick = { onAdd(product) },
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = XovaGreen,
@@ -641,6 +660,56 @@ fun ShopScreen(
 }
 
 @Composable
+fun ProductDetailScreen(
+    product: Product,
+    onBack: () -> Unit,
+    onAddToCart: () -> Unit,
+    onBuyNow: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        TopBar("Product Details", onBack)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = XovaPanel)
+        ) {
+            if (!product.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = product.imageUrl,
+                    contentDescription = product.name,
+                    modifier = Modifier.fillMaxWidth().height(280.dp),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF22362A)),
+                    contentAlignment = Alignment.Center
+                ) { Text(product.emoji, fontSize = 76.sp) }
+            }
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(product.category.uppercase(), color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(product.name, color = XovaText, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("৳${product.price}", color = XovaGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(if (product.stock > 0) "In stock: ${product.stock}" else "Out of stock", color = if (product.stock > 0) XovaMuted else Color(0xFFFF7777))
+                Text(product.description.ifBlank { "Premium XOVA jewellery. Cash on Delivery available across Bangladesh." }, color = XovaText)
+            }
+        }
+        Button(onClick = onAddToCart, enabled = product.stock > 0, modifier = Modifier.fillMaxWidth()) {
+            Text("ADD TO CART")
+        }
+        OutlinedButton(onClick = onBuyNow, enabled = product.stock > 0, modifier = Modifier.fillMaxWidth()) {
+            Text("BUY NOW", color = XovaGreen)
+        }
+        Text("Cash on Delivery · Inside Dhaka ৳60 · Outside Dhaka ৳120", color = XovaMuted, fontSize = 12.sp)
+        Spacer(Modifier.weight(1f))
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally), fontSize = 11.sp)
+    }
+}
+
+@Composable
 fun CartScreen(cart: List<Product>, onBack: () -> Unit, onRemove: (Product) -> Unit, onCheckout: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
         TopBar("Your Cart", onBack)
@@ -650,7 +719,11 @@ fun CartScreen(cart: List<Product>, onBack: () -> Unit, onRemove: (Product) -> U
             LazyColumn(Modifier.weight(1f)) {
                 items(cart) { p ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.emoji, fontSize = 28.sp)
+                        if (!p.imageUrl.isNullOrBlank()) {
+                            AsyncImage(model = p.imageUrl, contentDescription = p.name, modifier = Modifier.size(58.dp), contentScale = ContentScale.Crop)
+                        } else {
+                            Text(p.emoji, fontSize = 28.sp)
+                        }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(p.name, color = XovaText, fontWeight = FontWeight.Bold)
                             Text("৳${p.price}", color = XovaGreen)
