@@ -327,7 +327,7 @@ fun XovaApp() {
                             "Categories" -> ShopScreen(
                                 categories = categories,
                                 logoUrl = appLogoUrl,
-                                bannerImageUrl = homeBannerImageUrl,
+                                bannerImageUrls = homeBannerImageUrls,
                                 bannerTitle = homeBannerTitle,
                                 bannerSubtitle = homeBannerSubtitle,
                                 bannerBadge = homeBannerBadge,
