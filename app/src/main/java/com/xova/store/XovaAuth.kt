@@ -83,11 +83,15 @@ object XovaAuth {
                     if (it.isSuccessful) {
                         val accessToken = result?.optString("access_token").orEmpty()
                         if (accessToken.isNotBlank()) {
+                            val user = result?.optJSONObject("user")
+                            val metadata = user?.optJSONObject("user_metadata")
                             context.getSharedPreferences("xova_session", Context.MODE_PRIVATE)
                                 .edit()
                                 .putString("access_token", accessToken)
                                 .putString("refresh_token", result?.optString("refresh_token"))
-                                .putString("user_id", result?.optJSONObject("user")?.optString("id"))
+                                .putString("user_id", user?.optString("id"))
+                                .putString("customer_name", metadata?.optString("full_name").orEmpty())
+                                .putString("customer_phone", user?.optString("phone").orEmpty())
                                 .apply()
                         }
                         val message = if (accessToken.isBlank() && endpoint == "signup") {
