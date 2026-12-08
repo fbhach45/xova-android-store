@@ -362,6 +362,8 @@ fun XovaApp() {
                                 bannerTitle = homeBannerTitle,
                                 bannerSubtitle = homeBannerSubtitle,
                                 bannerBadge = homeBannerBadge,
+                                isRefreshing = isStoreRefreshing,
+                                onRefresh = { isStoreRefreshing = true; refreshStoreData { isStoreRefreshing = false } },
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
                                 products = visibleProducts,
