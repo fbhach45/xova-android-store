@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -91,6 +92,7 @@ fun XovaApp() {
     var storeProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
     var appLogoUrl by remember { mutableStateOf<String?>(null) }
     var homeBannerImageUrl by remember { mutableStateOf<String?>(null) }
+    var homeBannerImageUrls by remember { mutableStateOf<List<String>>(emptyList()) }
     var homeBannerTitle by remember { mutableStateOf("Elegance in Every Detail.") }
     var homeBannerSubtitle by remember { mutableStateOf("Discover your signature style with our premium collection.") }
     var homeBannerBadge by remember { mutableStateOf("UP TO 50% OFF") }
@@ -110,6 +112,7 @@ fun XovaApp() {
         XovaApi.loadAppSettings(context) { settings ->
             appLogoUrl = settings.logoUrl
             homeBannerImageUrl = settings.bannerImageUrl
+            homeBannerImageUrls = settings.bannerImageUrls
             homeBannerTitle = settings.bannerTitle
             homeBannerSubtitle = settings.bannerSubtitle
             homeBannerBadge = settings.bannerBadge
@@ -306,7 +309,7 @@ fun XovaApp() {
                             "Home" -> ShopScreen(
                                 categories = categories,
                                 logoUrl = appLogoUrl,
-                                bannerImageUrl = homeBannerImageUrl,
+                                bannerImageUrls = homeBannerImageUrls,
                                 bannerTitle = homeBannerTitle,
                                 bannerSubtitle = homeBannerSubtitle,
                                 bannerBadge = homeBannerBadge,
@@ -551,7 +554,7 @@ fun AccountScreen(
 fun ShopScreen(
     categories: List<String>,
     logoUrl: String?,
-    bannerImageUrl: String?,
+    bannerImageUrls: List<String>,
     bannerTitle: String,
     bannerSubtitle: String,
     bannerBadge: String,
@@ -562,6 +565,15 @@ fun ShopScreen(
     onDetails: (Product) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
+    val bannerSlides = bannerImageUrls.filter { it.isNotBlank() }.ifEmpty { listOf("https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=1200") }
+    var activeBannerIndex by remember { mutableIntStateOf(0) }
+    LaunchedEffect(bannerSlides) {
+        activeBannerIndex = 0
+        while (bannerSlides.size > 1) {
+            kotlinx.coroutines.delay(4500)
+            activeBannerIndex = (activeBannerIndex + 1) % bannerSlides.size
+        }
+    }
     val filteredProducts = products.filter {
         it.name.contains(searchText, ignoreCase = true) &&
             (selectedCategory == "All" || it.category == selectedCategory)
@@ -609,12 +621,29 @@ fun ShopScreen(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF173322))
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                AsyncImage(
-                    model = bannerImageUrl ?: "https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=1200",
-                    contentDescription = "XOVA Home Banner",
-                    modifier = Modifier.fillMaxWidth().height(132.dp),
-                    contentScale = ContentScale.Crop
-                )
+                Crossfade(
+                    targetState = bannerSlides[activeBannerIndex.coerceIn(bannerSlides.indices)],
+                    animationSpec = tween(durationMillis = 850),
+                    label = "XOVA banner slider"
+                ) { imageUrl ->
+                    AsyncImage(
+                        model = imageUrl,
+                        contentDescription = "XOVA Home Banner",
+                        modifier = Modifier.fillMaxWidth().height(132.dp),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                if (bannerSlides.size > 1) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        bannerSlides.indices.forEach { index ->
+                            Surface(
+                                modifier = Modifier.padding(horizontal = 3.dp).size(if (index == activeBannerIndex) 18.dp else 7.dp, 7.dp),
+                                color = if (index == activeBannerIndex) XovaGreen else XovaMuted.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(50)
+                            ) {}
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Text("XOVA EXCLUSIVE", color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.height(7.dp))
@@ -1080,7 +1109,9 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
     var bannerTitle by remember { mutableStateOf("Elegance in Every Detail.") }
     var bannerSubtitle by remember { mutableStateOf("Discover your signature style with our premium collection.") }
     var bannerBadge by remember { mutableStateOf("UP TO 50% OFF") }
-    var bannerImage by remember { mutableStateOf("") }
+    var bannerImage1 by remember { mutableStateOf("") }
+    var bannerImage2 by remember { mutableStateOf("") }
+    var bannerImage3 by remember { mutableStateOf("") }
     var logoImage by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Loading admin data...") }
     var busy by remember { mutableStateOf(false) }
@@ -1104,13 +1135,27 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
             }
         }
     }
-    val bannerImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val banner1Picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
-            busy = true
-            status = "Banner uploading..."
-            XovaApi.uploadAdminImage(context, uri, "branding") { ok, result ->
-                busy = false
-                if (ok) { bannerImage = result; status = "Banner uploaded." } else status = result
+            busy = true; status = "Banner 1 uploading..."
+            XovaApi.uploadAdminImage(context, uri, "banners") { ok, result ->
+                busy = false; if (ok) { bannerImage1 = result; status = "Banner 1 uploaded." } else status = result
+            }
+        }
+    }
+    val banner2Picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            busy = true; status = "Banner 2 uploading..."
+            XovaApi.uploadAdminImage(context, uri, "banners") { ok, result ->
+                busy = false; if (ok) { bannerImage2 = result; status = "Banner 2 uploaded." } else status = result
+            }
+        }
+    }
+    val banner3Picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            busy = true; status = "Banner 3 uploading..."
+            XovaApi.uploadAdminImage(context, uri, "banners") { ok, result ->
+                busy = false; if (ok) { bannerImage3 = result; status = "Banner 3 uploaded." } else status = result
             }
         }
     }
@@ -1132,7 +1177,9 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
             bannerTitle = settings.bannerTitle
             bannerSubtitle = settings.bannerSubtitle
             bannerBadge = settings.bannerBadge
-            bannerImage = settings.bannerImageUrl.orEmpty()
+            bannerImage1 = settings.bannerImageUrls.getOrNull(0).orEmpty()
+            bannerImage2 = settings.bannerImageUrls.getOrNull(1).orEmpty()
+            bannerImage3 = settings.bannerImageUrls.getOrNull(2).orEmpty()
             logoImage = settings.logoUrl.orEmpty()
         }
     }
@@ -1381,14 +1428,22 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                 OutlinedTextField(bannerTitle, { bannerTitle = it }, label = { Text("Home banner title") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(bannerSubtitle, { bannerSubtitle = it }, label = { Text("Home banner subtitle") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(bannerBadge, { bannerBadge = it }, label = { Text("Offer badge") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(bannerImage, { bannerImage = it }, label = { Text("Home banner image URL") }, modifier = Modifier.fillMaxWidth())
-                OutlinedButton(onClick = { bannerImagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UPLOAD HOME BANNER FROM GALLERY") }
+                Text("HOME PAGE — 3 AUTO SLIDING BANNERS", color = XovaGreen, fontWeight = FontWeight.Bold)
+                OutlinedTextField(bannerImage1, { bannerImage1 = it }, label = { Text("Banner 1 image URL") }, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = { banner1Picker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UPLOAD BANNER 1 FROM GALLERY") }
+                if (bannerImage1.isNotBlank()) AsyncImage(model = bannerImage1, contentDescription = "Banner 1 preview", modifier = Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Crop)
+                OutlinedTextField(bannerImage2, { bannerImage2 = it }, label = { Text("Banner 2 image URL") }, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = { banner2Picker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UPLOAD BANNER 2 FROM GALLERY") }
+                if (bannerImage2.isNotBlank()) AsyncImage(model = bannerImage2, contentDescription = "Banner 2 preview", modifier = Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Crop)
+                OutlinedTextField(bannerImage3, { bannerImage3 = it }, label = { Text("Banner 3 image URL") }, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = { banner3Picker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UPLOAD BANNER 3 FROM GALLERY") }
+                if (bannerImage3.isNotBlank()) AsyncImage(model = bannerImage3, contentDescription = "Banner 3 preview", modifier = Modifier.fillMaxWidth().height(110.dp), contentScale = ContentScale.Crop)
                 Button(onClick = {
                     busy = true
-                    XovaApi.saveBranding(context, logoImage, bannerTitle, bannerSubtitle, bannerBadge, bannerImage) { ok, result ->
+                    XovaApi.saveBranding(context, logoImage, bannerTitle, bannerSubtitle, bannerBadge, listOf(bannerImage1, bannerImage2, bannerImage3)) { ok, result ->
                         busy = false; status = result
                     }
-                }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("SAVE BRANDING") }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("SAVE LOGO & 3 BANNERS") }
             }
         }
         Text(status, color = XovaMuted, fontSize = 12.sp)
