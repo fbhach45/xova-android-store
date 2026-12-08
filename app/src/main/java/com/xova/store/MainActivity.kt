@@ -97,6 +97,7 @@ fun XovaApp() {
     var orderHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var orderHistoryMessage by remember { mutableStateOf("") }
     var selectedProduct by remember { mutableStateOf<Product?>(null) }
+    var checkoutAfterLogin by remember { mutableStateOf(false) }
 
     val categories = listOf("All", "Necklace", "Bracelet", "Earrings", "Ring")
     val catalogue = storeProducts.ifEmpty { demoProducts }
@@ -144,7 +145,8 @@ fun XovaApp() {
                         val session = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
                         customerName = session.getString("customer_name", "").orEmpty()
                         phone = session.getString("customer_phone", "").orEmpty()
-                        route = "store"
+                        route = if (checkoutAfterLogin) "checkout" else "store"
+                        checkoutAfterLogin = false
                         selectedTab = "Home"
                     }
                 )
@@ -163,7 +165,12 @@ fun XovaApp() {
                             cart = listOf(product)
                             val token = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
                                 .getString("access_token", null)
-                            route = if (token.isNullOrBlank()) "auth_login" else "checkout"
+                            if (token.isNullOrBlank()) {
+                                checkoutAfterLogin = true
+                                route = "auth_login"
+                            } else {
+                                route = "checkout"
+                            }
                         }
                     )
                 } ?: run { route = "store" }
@@ -282,6 +289,7 @@ fun XovaApp() {
                                     val token = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
                                         .getString("access_token", null)
                                     if (token.isNullOrBlank()) {
+                                        checkoutAfterLogin = true
                                         route = "auth_login"
                                     } else {
                                         route = "checkout"
