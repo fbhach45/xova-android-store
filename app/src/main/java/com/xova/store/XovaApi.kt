@@ -130,4 +130,38 @@ object XovaApi {
             }
         })
     }
+
+    fun loadMyOrders(context: Context, callback: (List<String>?, String?) -> Unit) {
+        val req = request(context, "rest/v1/orders?select=id,total,status,created_at&order=created_at.desc")
+            .get().build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                main.post { callback(null, "Could not load your orders. Check your internet connection.") }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val body = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) {
+                        main.post { callback(null, "Order history could not be loaded (HTTP ${it.code}).") }
+                        return
+                    }
+                    val rows = runCatching {
+                        val arr = JSONArray(body)
+                        (0 until arr.length()).map { i ->
+                            val o = arr.getJSONObject(i)
+                            val id = o.optString("id")
+                            val shortId = id.take(8).uppercase()
+                            val total = o.optDouble("total", 0.0).toInt()
+                            val status = o.optString("status", "Pending")
+                            "Order #$shortId • ৳$total • $status"
+                        }
+                    }.getOrElse {
+                        main.post { callback(null, "Order history data could not be read.") }
+                        return
+                    }
+                    main.post { callback(rows, null) }
+                }
+            }
+        })
+    }
 }
