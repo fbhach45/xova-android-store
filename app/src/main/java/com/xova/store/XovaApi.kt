@@ -161,6 +161,7 @@ object XovaApi {
         phone: String,
         address: String,
         quantities: Map<String, Int>,
+        deliveryCharge: Int,
         callback: (Boolean, String) -> Unit
     ) {
         val items = JSONArray()
@@ -172,6 +173,7 @@ object XovaApi {
             .put("p_phone", phone)
             .put("p_address", address)
             .put("p_items", items)
+            .put("p_delivery_charge", deliveryCharge)
         val req = request(context, "rest/v1/rpc/place_xova_order")
             .post(payload.toString().toRequestBody(jsonType)).build()
         client.newCall(req).enqueue(object : Callback {
