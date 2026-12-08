@@ -105,7 +105,7 @@ fun XovaApp() {
     val catalogue = storeProducts.ifEmpty { demoProducts }
     val visibleProducts = if (selectedCategory == "All") catalogue
         else catalogue.filter { it.category == selectedCategory }
-    LaunchedEffect(Unit) {
+    fun refreshStoreData() {
         XovaApi.loadAppSettings(context) { settings ->
             appLogoUrl = settings.logoUrl
             homeBannerImageUrl = settings.bannerImageUrl
@@ -119,6 +119,7 @@ fun XovaApp() {
             }
         }
     }
+    LaunchedEffect(Unit) { refreshStoreData() }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -159,7 +160,7 @@ fun XovaApp() {
                 )
                 "admin" -> AdminScreen(
                     context = context,
-                    onBack = { route = "store"; selectedTab = "Home" },
+                    onBack = { refreshStoreData(); route = "store"; selectedTab = "Home" },
                     onLogout = {
                         context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE).edit().clear().apply()
                         customerName = ""
