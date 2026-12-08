@@ -512,10 +512,13 @@ fun ShopScreen(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF173322))
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
-                if (!bannerImageUrl.isNullOrBlank()) {
-                    AsyncImage(model = bannerImageUrl, contentDescription = "XOVA Home Banner", modifier = Modifier.fillMaxWidth().height(132.dp), contentScale = ContentScale.Crop)
-                    Spacer(Modifier.height(12.dp))
-                }
+                AsyncImage(
+                    model = bannerImageUrl ?: "https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=1200",
+                    contentDescription = "XOVA Home Banner",
+                    modifier = Modifier.fillMaxWidth().height(132.dp),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.height(12.dp))
                 Text("XOVA EXCLUSIVE", color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.height(7.dp))
                 Text(bannerTitle, color = XovaText, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black)
