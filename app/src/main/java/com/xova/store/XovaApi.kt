@@ -16,7 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-data class XovaAppSettings(val logoUrl: String?, val bannerImageUrl: String?, val bannerTitle: String, val bannerSubtitle: String, val bannerBadge: String)
+data class XovaAppSettings(val logoUrl: String?, val bannerImageUrl: String?, val bannerImageUrls: List<String>, val bannerTitle: String, val bannerSubtitle: String, val bannerBadge: String)
 
 data class XovaRemoteProduct(
     val id: String,
@@ -62,16 +62,18 @@ object XovaApi {
     fun loadAppSettings(context: Context, callback: (XovaAppSettings) -> Unit) {
         val req = request(context, "rest/v1/app_settings?select=key,value").get().build()
         client.newCall(req).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) { main.post { callback(XovaAppSettings(null, null, "Elegance in Every Detail.", "Discover your signature style with our premium collection.", "UP TO 50% OFF")) } }
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(XovaAppSettings(null, null, emptyList(), "Elegance in Every Detail.", "Discover your signature style with our premium collection.", "UP TO 50% OFF")) } }
             override fun onResponse(call: Call, response: Response) {
                 response.use {
                     val values = mutableMapOf<String, String>()
+                    val responseBody = it.body?.string().orEmpty()
                     if (it.isSuccessful) runCatching {
-                        val arr = JSONArray(it.body?.string().orEmpty())
+                        val arr = JSONArray(responseBody)
                         for (i in 0 until arr.length()) { val row = arr.getJSONObject(i); values[row.optString("key")] = row.optString("value") }
                     }
                     val settings = XovaAppSettings(
                         values["app_logo_url"], values["home_banner_image_url"],
+                        listOf("home_banner_image_1_url", "home_banner_image_2_url", "home_banner_image_3_url").mapNotNull { key -> values[key]?.takeIf { value -> value.isNotBlank() } }.ifEmpty { listOfNotNull(values["home_banner_image_url"]?.takeIf { value -> value.isNotBlank() }) },
                         values["home_banner_title"]?.takeIf { v -> v.isNotBlank() } ?: "Elegance in Every Detail.",
                         values["home_banner_subtitle"]?.takeIf { v -> v.isNotBlank() } ?: "Discover your signature style with our premium collection.",
                         values["home_banner_badge"]?.takeIf { v -> v.isNotBlank() } ?: "UP TO 50% OFF"
@@ -320,60 +322,42 @@ object XovaApi {
 
     fun uploadAdminImage(context: Context, uri: Uri, folder: String, callback: (Boolean, String) -> Unit) {
         try {
-            val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-            if (!mime.startsWith("image/")) {
-                callback(false, "শুধু image file upload করা যাবে।")
-                return
-            }
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                ?: throw IOException("Image file could not be opened")
-            if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) {
-                callback(false, "ছবির সাইজ ৮ MB-এর মধ্যে হতে হবে।")
-                return
-            }
-            val extension = when (mime.lowercase()) {
-                "image/png" -> "png"
-                "image/webp" -> "webp"
-                "image/gif" -> "gif"
-                else -> "jpg"
-            }
-            val path = "$folder/${UUID.randomUUID()}.$extension"
+            val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("Image file could not be opened")
+            if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) { callback(false, "ছবির সাইজ ৮ MB-এর মধ্যে হতে হবে।"); return }
+            val extension = when (mime.lowercase()) { "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"; else -> "jpg" }
+            val safeFolder = folder.lowercase().filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+            if (safeFolder.isBlank()) throw IOException("Invalid image folder")
+            val path = "$safeFolder/${UUID.randomUUID()}.$extension"
             val req = request(context, "storage/v1/object/xova-product-images/$path")
-                .addHeader("Content-Type", mime)
-                .addHeader("x-upsert", "true")
-                .put(bytes.toRequestBody(mime.toMediaType()))
-                .build()
+                .addHeader("Content-Type", mime).put(bytes.toRequestBody(mime.toMediaType())).build()
             client.newCall(req).enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    main.post { callback(false, "ছবি upload হয়নি। Internet connection দেখো।") }
-                }
-                override fun onResponse(call: Call, response: Response) {
-                    response.use {
-                        val ok = it.isSuccessful
-                        val url = "$BASE/storage/v1/object/public/xova-product-images/$path"
-                        main.post {
-                            callback(ok, if (ok) url else "ছবি upload ব্যর্থ (HTTP ${it.code})। Bucket permission পরীক্ষা করতে হবে।")
-                        }
-                    }
-                }
+                override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "ছবি upload হয়নি: ${e.message ?: "Internet connection problem"}") } }
+                override fun onResponse(call: Call, response: Response) { response.use {
+                    val body = it.body?.string().orEmpty()
+                    val detail = runCatching { JSONObject(body).let { j -> listOf("message","error","statusCode").map { k -> j.optString(k) }.firstOrNull { v -> v.isNotBlank() && v != "null" }.orEmpty() } }.getOrDefault(body.take(240))
+                    val ok = it.isSuccessful
+                    val url = "$BASE/storage/v1/object/public/xova-product-images/$path"
+                    main.post { callback(ok, if (ok) url else "ছবি upload ব্যর্থ (HTTP ${it.code}): ${detail.ifBlank { "Storage permission বা login session পরীক্ষা করতে হবে" }}") }
+                } }
             })
-        } catch (e: Exception) {
-            main.post { callback(false, "ছবি পড়া যায়নি: ${e.message ?: "Unknown error"}") }
-        }
+        } catch (e: Exception) { callback(false, "ছবি পড়া যায়নি: ${e.message ?: "Unknown error"}") }
     }
 
     fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, callback: (Boolean, String) -> Unit) {
-        val payload = JSONObject().put("name", name.trim()).put("category", category).put("price", price).put("stock", stock)
-            .put("description", description.trim()).put("is_active", true)
+        val payload = JSONObject().put("name", name.trim()).put("category", category).put("price", price).put("stock", stock).put("description", description.trim()).put("is_active", true)
         if (imageUrl.isNotBlank()) payload.put("image_url", imageUrl.trim())
-        val builder = if (id.isNullOrBlank()) request(context, "rest/v1/products")
-            .post(payload.toString().toRequestBody(jsonType))
-        else request(context, "rest/v1/products?id=eq.$id")
-            .patch(payload.toString().toRequestBody(jsonType))
+        val builder = if (id.isNullOrBlank()) request(context, "rest/v1/products").post(payload.toString().toRequestBody(jsonType))
+            else request(context, "rest/v1/products?id=eq.$id").patch(payload.toString().toRequestBody(jsonType))
         val req = builder.addHeader("Prefer", "return=minimal").build()
         client.newCall(req).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Product save failed. Check internet.") } }
-            override fun onResponse(call: Call, response: Response) { response.use { val ok = it.isSuccessful; main.post { callback(ok, if (ok) "Product saved successfully." else "Product save failed (HTTP ${it.code}). Check admin permissions/RLS.") } } }
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Product save failed: ${e.message ?: "Internet connection problem"}") } }
+            override fun onResponse(call: Call, response: Response) { response.use {
+                val body = it.body?.string().orEmpty()
+                val detail = runCatching { JSONObject(body).let { j -> j.optString("message").ifBlank { j.optString("details") }.ifBlank { j.optString("hint") } } }.getOrDefault(body.take(220))
+                val ok = it.isSuccessful
+                main.post { callback(ok, if (ok) "Product saved successfully." else "Product save failed (HTTP ${it.code}): ${detail.ifBlank { "Admin permission/RLS পরীক্ষা করতে হবে" }}") }
+            } }
         })
     }
 
@@ -395,16 +379,22 @@ object XovaApi {
         })
     }
 
-    fun saveBranding(context: Context, logo: String, title: String, subtitle: String, badge: String, banner: String, callback: (Boolean, String) -> Unit) {
+    fun saveBranding(context: Context, logo: String, title: String, subtitle: String, badge: String, banners: List<String>, callback: (Boolean, String) -> Unit) {
         val rows = JSONArray()
         fun add(key: String, value: String) { rows.put(JSONObject().put("key", key).put("value", value).put("updated_at", java.time.Instant.now().toString())) }
-        add("app_logo_url", logo); add("home_banner_title", title); add("home_banner_subtitle", subtitle)
-        add("home_banner_badge", badge); add("home_banner_image_url", banner)
+        add("app_logo_url", logo); add("home_banner_title", title); add("home_banner_subtitle", subtitle); add("home_banner_badge", badge)
+        for (index in 0 until 3) add("home_banner_image_${index + 1}_url", banners.getOrNull(index).orEmpty())
+        add("home_banner_image_url", banners.firstOrNull().orEmpty())
         val req = request(context, "rest/v1/app_settings?on_conflict=key").post(rows.toString().toRequestBody(jsonType))
             .addHeader("Prefer", "resolution=merge-duplicates,return=minimal").build()
         client.newCall(req).enqueue(object : Callback {
-            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Branding could not be saved.") } }
-            override fun onResponse(call: Call, response: Response) { response.use { val ok = it.isSuccessful; main.post { callback(ok, if (ok) "Branding saved. Refresh the app." else "Branding save failed (HTTP ${it.code}).") } } }
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Branding could not be saved: ${e.message ?: "Internet connection problem"}") } }
+            override fun onResponse(call: Call, response: Response) { response.use {
+                val body = it.body?.string().orEmpty()
+                val detail = runCatching { JSONObject(body).let { j -> j.optString("message").ifBlank { j.optString("details") }.ifBlank { j.optString("hint") } } }.getOrDefault(body.take(220))
+                val ok = it.isSuccessful
+                main.post { callback(ok, if (ok) "Logo ও ৩টি Banner setting সংরক্ষণ হয়েছে।" else "Branding save failed (HTTP ${it.code}): ${detail.ifBlank { "Admin permission/RLS পরীক্ষা করতে হবে" }}") }
+            } }
         })
     }
 
