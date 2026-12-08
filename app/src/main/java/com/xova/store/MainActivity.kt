@@ -574,11 +574,17 @@ fun ShopScreen(
             activeBannerIndex = (activeBannerIndex + 1) % bannerSlides.size
         }
     }
-    val filteredProducts = products.filter {
-        it.name.contains(searchText, ignoreCase = true) &&
-            (selectedCategory == "All" || it.category == selectedCategory)
+    val filteredProducts = remember(products, searchText, selectedCategory) {
+        products.filter {
+            it.name.contains(searchText, ignoreCase = true) &&
+                (selectedCategory == "All" || it.category == selectedCategory)
+        }
     }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
+    ) {
+        item {
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -688,59 +694,59 @@ fun ShopScreen(
             Spacer(Modifier.weight(1f))
             Text("${filteredProducts.size} ITEMS", color = XovaMuted, fontSize = 10.sp)
         }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            filteredProducts.forEach { product ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = XovaPanel),
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(82.dp).background(Color(0xFF22362A), RoundedCornerShape(16.dp)),
-                            contentAlignment = Alignment.Center
+        }
+        items(
+            items = filteredProducts,
+            key = { product -> product.id ?: product.name }
+        ) { product ->
+            Card(
+                colors = CardDefaults.cardColors(containerColor = XovaPanel),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier.size(82.dp).background(Color(0xFF22362A), RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!product.imageUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = product.imageUrl,
+                                contentDescription = product.name,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Text(product.emoji, fontSize = 39.sp)
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(product.category.uppercase(), color = XovaGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(product.name, color = XovaText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                        Text(if (product.stock > 0) "Stock: ${product.stock} · COD available" else "Out of stock", color = if (product.stock > 0) XovaMuted else Color(0xFFFF7777), fontSize = 10.sp)
+                        TextButton(onClick = { onDetails(product) }) { Text("View details", color = XovaGreen, fontSize = 11.sp) }
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        IconButton(onClick = { onWishlist(product) }) {
+                            Icon(Icons.Default.FavoriteBorder, contentDescription = "Add to wishlist", tint = XovaGreen)
+                        }
+                        FilledTonalIconButton(
+                            enabled = product.stock > 0 && !product.id.isNullOrBlank(),
+                            onClick = { onAdd(product) },
+                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                containerColor = XovaGreen,
+                                contentColor = XovaBlack
+                            )
                         ) {
-                            if (!product.imageUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = product.imageUrl,
-                                    contentDescription = product.name,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Text(product.emoji, fontSize = 39.sp)
-                            }
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(product.category.uppercase(), color = XovaGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                            Text(product.name, color = XovaText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                            Text(if (product.stock > 0) "Stock: ${product.stock} · COD available" else "Out of stock", color = if (product.stock > 0) XovaMuted else Color(0xFFFF7777), fontSize = 10.sp)
-                            TextButton(onClick = { onDetails(product) }) { Text("View details", color = XovaGreen, fontSize = 11.sp) }
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            IconButton(onClick = { onWishlist(product) }) {
-                                Icon(Icons.Default.FavoriteBorder, contentDescription = "Add to wishlist", tint = XovaGreen)
-                            }
-                            FilledTonalIconButton(
-                                enabled = product.stock > 0 && !product.id.isNullOrBlank(),
-                                onClick = { onAdd(product) },
-                                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                    containerColor = XovaGreen,
-                                    contentColor = XovaBlack
-                                )
-                            ) {
-                                Icon(Icons.Default.AddShoppingCart, contentDescription = "Add to cart")
-                            }
+                            Icon(Icons.Default.AddShoppingCart, contentDescription = "Add to cart")
                         }
                     }
                 }
             }
-            }
+        }
+        item {
             Text(
                 "Developed by ASIF ARIYAN",
                 color = XovaMuted,
@@ -749,56 +755,6 @@ fun ShopScreen(
                 fontSize = 11.sp
             )
         }
-    }
-
-@Composable
-fun ProductDetailScreen(
-    product: Product,
-    onBack: () -> Unit,
-    onAddToCart: () -> Unit,
-    onBuyNow: () -> Unit
-) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        TopBar("Product Details", onBack)
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(containerColor = XovaPanel)
-        ) {
-            if (!product.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = product.imageUrl,
-                    contentDescription = product.name,
-                    modifier = Modifier.fillMaxWidth().height(280.dp),
-                    contentScale = ContentScale.Crop
-                )
-            } else {
-                Box(
-                    Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF22362A)),
-                    contentAlignment = Alignment.Center
-                ) { Text(product.emoji, fontSize = 76.sp) }
-            }
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(product.category.uppercase(), color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text(product.name, color = XovaText, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("৳${product.price}", color = XovaGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(if (product.id.isNullOrBlank()) "Demo preview — Admin থেকে real product যোগ করতে হবে" else if (product.stock > 0) "In stock: ${product.stock}" else "Out of stock", color = if (product.id.isNullOrBlank()) XovaMuted else if (product.stock > 0) XovaMuted else Color(0xFFFF7777))
-                Text(product.description.ifBlank { "Premium XOVA jewellery. Cash on Delivery available across Bangladesh." }, color = XovaText)
-                if (product.id.isNullOrBlank()) Text("এটি শুধু Demo Preview। অর্ডার করতে Admin Dashboard → Products থেকে আসল পণ্য যোগ করুন।", color = Color(0xFFFFC56B), fontSize = 12.sp)
-            }
-        }
-        Button(onClick = onAddToCart, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text("ADD TO CART")
-        }
-        OutlinedButton(onClick = onBuyNow, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
-            Text("BUY NOW", color = XovaGreen)
-        }
-        Text("Cash on Delivery · Inside Dhaka ৳60 · Outside Dhaka ৳120", color = XovaMuted, fontSize = 12.sp)
-        Spacer(Modifier.weight(1f))
-        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally), fontSize = 11.sp)
     }
 }
 
