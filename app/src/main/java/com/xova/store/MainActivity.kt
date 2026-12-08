@@ -155,7 +155,16 @@ fun XovaApp() {
                     onBack = { route = "auth_login" },
                     onAdminSuccess = { route = "admin" }
                 )
-                "admin" -> AdminScreen(context = context, onBack = { route = "store"; selectedTab = "Home" })
+                "admin" -> AdminScreen(
+                    context = context,
+                    onBack = { route = "store"; selectedTab = "Home" },
+                    onLogout = {
+                        context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE).edit().clear().apply()
+                        customerName = ""
+                        phone = ""
+                        route = "welcome"
+                    }
+                )
                 "product_detail" -> selectedProduct?.let { product ->
                     ProductDetailScreen(
                         product = product,
@@ -1005,7 +1014,7 @@ fun AdminLoginScreen(
 }
 
 @Composable
-fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
+fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: () -> Unit) {
     var section by remember { mutableStateOf("Overview") }
     var products by remember { mutableStateOf<List<XovaRemoteProduct>>(emptyList()) }
     var orders by remember { mutableStateOf<List<XovaAdminOrder>>(emptyList()) }
@@ -1088,6 +1097,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                 }
             }
             TextButton(onClick = { reload() }) { Text("Refresh", color = XovaGreen) }
+            TextButton(onClick = onLogout) { Text("Logout", color = Color(0xFFFF7777)) }
         }
         Text("Products: ${products.size}   Orders: ${orders.size}   Customers: ${customers.size}", color = XovaMuted, fontSize = 12.sp)
         when (section) {
