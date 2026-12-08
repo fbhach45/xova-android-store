@@ -450,7 +450,7 @@ fun WishlistScreen(
                                 Text(product.name, color = XovaText, fontWeight = FontWeight.Bold)
                                 Text("৳${product.price}", color = XovaGreen)
                             }
-                            TextButton(onClick = { onAddToCart(product) }) { Text("Add to Cart") }
+                            TextButton(onClick = { onAddToCart(product) }, enabled = !product.id.isNullOrBlank()) { Text("Add to Cart") }
                             IconButton(onClick = { onRemove(product) }) {
                                 Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color(0xFFFF7777))
                             }
@@ -698,7 +698,7 @@ fun ShopScreen(
                                 Icon(Icons.Default.FavoriteBorder, contentDescription = "Add to wishlist", tint = XovaGreen)
                             }
                             FilledTonalIconButton(
-                                enabled = product.stock > 0,
+                                enabled = product.stock > 0 && !product.id.isNullOrBlank(),
                                 onClick = { onAdd(product) },
                                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                                     containerColor = XovaGreen,
@@ -756,14 +756,15 @@ fun ProductDetailScreen(
                 Text(product.category.uppercase(), color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(product.name, color = XovaText, fontSize = 24.sp, fontWeight = FontWeight.Black)
                 Text("৳${product.price}", color = XovaGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(if (product.stock > 0) "In stock: ${product.stock}" else "Out of stock", color = if (product.stock > 0) XovaMuted else Color(0xFFFF7777))
+                Text(if (product.id.isNullOrBlank()) "Demo preview — Admin থেকে real product যোগ করতে হবে" else if (product.stock > 0) "In stock: ${product.stock}" else "Out of stock", color = if (product.id.isNullOrBlank()) XovaMuted else if (product.stock > 0) XovaMuted else Color(0xFFFF7777))
                 Text(product.description.ifBlank { "Premium XOVA jewellery. Cash on Delivery available across Bangladesh." }, color = XovaText)
+                if (product.id.isNullOrBlank()) Text("এটি শুধু Demo Preview। অর্ডার করতে Admin Dashboard → Products থেকে আসল পণ্য যোগ করুন।", color = Color(0xFFFFC56B), fontSize = 12.sp)
             }
         }
-        Button(onClick = onAddToCart, enabled = product.stock > 0, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onAddToCart, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("ADD TO CART")
         }
-        OutlinedButton(onClick = onBuyNow, enabled = product.stock > 0, modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = onBuyNow, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("BUY NOW", color = XovaGreen)
         }
         Text("Cash on Delivery · Inside Dhaka ৳60 · Outside Dhaka ৳120", color = XovaMuted, fontSize = 12.sp)
