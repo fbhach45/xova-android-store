@@ -16,7 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-data class XovaAppSettings(val logoUrl: String?, val bannerImageUrl: String?, val bannerImageUrls: List<String>, val bannerTitle: String, val bannerSubtitle: String, val bannerBadge: String)
+data class XovaAppSettings(val logoUrl: String?, val bannerImageUrl: String?, val bannerImageUrls: List<String>, val bannerTitle: String, val bannerSubtitle: String, val bannerBadge: String, val categories: List<String> = listOf("Necklace", "Bracelet", "Earrings", "Ring"))
 
 data class XovaRemoteProduct(
     val id: String,
@@ -25,7 +25,8 @@ data class XovaRemoteProduct(
     val price: Int,
     val stock: Int,
     val imageUrl: String?,
-    val description: String = ""
+    val description: String = "",
+    val discountPercent: Int = 0
 )
 
 
@@ -82,7 +83,8 @@ object XovaApi {
                         listOf("home_banner_image_1_url", "home_banner_image_2_url", "home_banner_image_3_url").mapNotNull { key -> values[key]?.takeIf { value -> value.isNotBlank() } }.ifEmpty { listOfNotNull(values["home_banner_image_url"]?.takeIf { value -> value.isNotBlank() }) },
                         values["home_banner_title"]?.takeIf { v -> v.isNotBlank() } ?: "Elegance in Every Detail.",
                         values["home_banner_subtitle"]?.takeIf { v -> v.isNotBlank() } ?: "Discover your signature style with our premium collection.",
-                        values["home_banner_badge"]?.takeIf { v -> v.isNotBlank() } ?: "UP TO 50% OFF"
+                        values["home_banner_badge"]?.takeIf { v -> v.isNotBlank() } ?: "UP TO 50% OFF",
+                        runCatching { JSONArray(values["product_categories"] ?: "[]").let { arr -> (0 until arr.length()).map { i -> arr.optString(i).trim() }.filter { it.isNotBlank() }.distinct() } }.getOrDefault(emptyList()).ifEmpty { listOf("Necklace", "Bracelet", "Earrings", "Ring") }
                     )
                     main.post { callback(settings) }
                 }
@@ -91,7 +93,7 @@ object XovaApi {
     }
 
     fun loadProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
-        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url,description&is_active=eq.true&order=created_at.desc&limit=100")
+        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url,description,discount_percent&is_active=eq.true&order=created_at.desc&limit=100")
             .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             .addHeader("Authorization", "Bearer " + (context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("access_token", BuildConfig.SUPABASE_PUBLISHABLE_KEY) ?: BuildConfig.SUPABASE_PUBLISHABLE_KEY))
             .get().build()
@@ -117,7 +119,8 @@ object XovaApi {
                                 price = p.optDouble("price", 0.0).toInt(),
                                 stock = p.optInt("stock", 0),
                                 imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
-                                description = p.optString("description")
+                                description = p.optString("description"),
+                                discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 95)
                             )
                         }
                         main.post { callback(products, null) }
@@ -130,7 +133,7 @@ object XovaApi {
     }
 
     fun loadAdminProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
-        val req = request(context, "rest/v1/products?select=id,name,category,price,stock,image_url,description&order=created_at.desc").get().build()
+        val req = request(context, "rest/v1/products?select=id,name,category,price,stock,image_url,description,discount_percent&order=created_at.desc").get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Admin products could not be loaded.") } }
             override fun onResponse(call: Call, response: Response) {
@@ -145,7 +148,8 @@ object XovaApi {
                                 category = p.optString("category", "Jewellery"),
                                 price = p.optDouble("price", 0.0).toInt(), stock = p.optInt("stock", 0),
                                 imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
-                                description = p.optString("description")
+                                description = p.optString("description"),
+                                discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 95)
                             )
                         } }
                     }.getOrNull()
@@ -350,8 +354,8 @@ object XovaApi {
         } catch (e: Exception) { callback(false, "ছবি পড়া যায়নি: ${e.message ?: "Unknown error"}") }
     }
 
-    fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, callback: (Boolean, String) -> Unit) {
-        val payload = JSONObject().put("name", name.trim()).put("category", category).put("price", price).put("stock", stock).put("description", description.trim()).put("is_active", true)
+    fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, discountPercent: Int = 0, callback: (Boolean, String) -> Unit) {
+        val payload = JSONObject().put("name", name.trim()).put("category", category.trim()).put("price", price).put("stock", stock).put("description", description.trim()).put("discount_percent", discountPercent.coerceIn(0, 95)).put("is_active", true)
         if (imageUrl.isNotBlank()) payload.put("image_url", imageUrl.trim())
         val builder = if (id.isNullOrBlank()) request(context, "rest/v1/products").post(payload.toString().toRequestBody(jsonType))
             else request(context, "rest/v1/products?id=eq.$id").patch(payload.toString().toRequestBody(jsonType))
@@ -365,6 +369,25 @@ object XovaApi {
                 main.post { callback(ok, if (ok) "Product saved successfully." else "Product save failed (HTTP ${it.code}): ${detail.ifBlank { "Admin permission/RLS পরীক্ষা করতে হবে" }}") }
             } }
         })
+    }
+
+    fun saveAdminCategory(context: Context, category: String, callback: (Boolean, String) -> Unit) {
+        val clean = category.trim().take(40)
+        if (clean.isBlank()) { callback(false, "Category name লিখুন।"); return }
+        loadAppSettings(context) { settings ->
+            val merged = (settings.categories + clean).distinctBy { it.lowercase() }
+            val payload = JSONArray().put(JSONObject().put("key", "product_categories").put("value", JSONArray(merged).toString()).put("updated_at", java.time.Instant.now().toString()))
+            val req = request(context, "rest/v1/app_settings?on_conflict=key").post(payload.toString().toRequestBody(jsonType))
+                .addHeader("Prefer", "resolution=merge-duplicates,return=minimal").build()
+            client.newCall(req).enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Category save failed: ${e.message ?: "Internet error"}") } }
+                override fun onResponse(call: Call, response: Response) { response.use {
+                    val body = it.body?.string().orEmpty()
+                    val ok = it.isSuccessful
+                    main.post { callback(ok, if (ok) "New category saved." else "Category save failed (HTTP ${it.code}): ${body.take(180)}") }
+                } }
+            })
+        }
     }
 
     fun deleteAdminProduct(context: Context, id: String, callback: (Boolean, String) -> Unit) {
@@ -382,6 +405,20 @@ object XovaApi {
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Order update failed.") } }
             override fun onResponse(call: Call, response: Response) { response.use { val ok = it.isSuccessful; main.post { callback(ok, if (ok) "Order status updated." else "Order update failed (HTTP ${it.code}).") } } }
+        })
+    }
+
+    fun saveAdminDiscount(context: Context, productId: String, discountPercent: Int, callback: (Boolean, String) -> Unit) {
+        val payload = JSONObject().put("discount_percent", discountPercent.coerceIn(0, 95))
+        val req = request(context, "rest/v1/products?id=eq.$productId").patch(payload.toString().toRequestBody(jsonType))
+            .addHeader("Prefer", "return=minimal").build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Offer update failed.") } }
+            override fun onResponse(call: Call, response: Response) { response.use {
+                val body = it.body?.string().orEmpty()
+                val ok = it.isSuccessful
+                main.post { callback(ok, if (ok) "Offer discount saved." else "Offer update failed (HTTP ${it.code}): ${body.take(180)}") }
+            } }
         })
     }
 

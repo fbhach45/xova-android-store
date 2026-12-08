@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -54,7 +55,7 @@ private val XovaGreen = Color(0xFF39D98A)
 private val XovaText = Color(0xFFF2F7F3)
 private val XovaMuted = Color(0xFF9AA79F)
 
-data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null, val description: String = "", val stock: Int = 99)
+data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null, val description: String = "", val stock: Int = 99, val discountPercent: Int = 0) { val offerPrice: Int get() = if (discountPercent > 0) (price * (100 - discountPercent) + 50) / 100 else price }
 
 private val demoProducts = listOf(
     Product("Golden Heart Necklace", "Necklace", 450, "💛"),
@@ -104,8 +105,10 @@ fun XovaApp() {
     var orderHistoryMessage by remember { mutableStateOf("") }
     var selectedProduct by remember { mutableStateOf<Product?>(null) }
     var checkoutAfterLogin by remember { mutableStateOf(false) }
+    var productReturnRoute by remember { mutableStateOf("store") }
+    var productCategories by remember { mutableStateOf(listOf("Necklace", "Bracelet", "Earrings", "Ring")) }
 
-    val categories = listOf("All", "Necklace", "Bracelet", "Earrings", "Ring")
+    val categories = listOf("All") + productCategories
     val catalogue = storeProducts.ifEmpty { demoProducts }
     val visibleProducts = if (selectedCategory == "All") catalogue
         else catalogue.filter { it.category == selectedCategory }
@@ -117,10 +120,11 @@ fun XovaApp() {
             homeBannerTitle = settings.bannerTitle
             homeBannerSubtitle = settings.bannerSubtitle
             homeBannerBadge = settings.bannerBadge
+            productCategories = settings.categories
         }
         XovaApi.loadProducts(context) { loaded, _ ->
             if (!loaded.isNullOrEmpty()) {
-                storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl, it.description, it.stock) }
+                storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl, it.description, it.stock, it.discountPercent) }
             }
         }
     }
@@ -143,9 +147,10 @@ fun XovaApp() {
                 selectedTab = "Home"
             }
             "product_detail" -> {
-                route = "store"
+                route = productReturnRoute
                 selectedTab = "Home"
             }
+            "offers" -> { route = "store"; selectedTab = "Home" }
             "checkout" -> {
                 route = "store"
                 selectedTab = "Cart"
@@ -210,10 +215,15 @@ fun XovaApp() {
                         route = "welcome"
                     }
                 )
+                "offers" -> OfferProductsScreen(
+                    products = storeProducts.filter { it.discountPercent > 0 },
+                    onBack = { route = "store"; selectedTab = "Home" },
+                    onDetails = { product -> productReturnRoute = "offers"; selectedProduct = product; route = "product_detail" }
+                )
                 "product_detail" -> selectedProduct?.let { product ->
                     ProductDetailScreen(
                         product = product,
-                        onBack = { route = "store"; selectedTab = "Home" },
+                        onBack = { route = productReturnRoute; selectedTab = "Home" },
                         onAddToCart = { cart = cart + product; route = "store"; selectedTab = "Cart" },
                         onBuyNow = {
                             cart = listOf(product)
@@ -232,7 +242,7 @@ fun XovaApp() {
                     name = customerName, onName = { customerName = it },
                     phone = phone, onPhone = { phone = it },
                     address = address, onAddress = { address = it },
-                    total = cart.sumOf { it.price },
+                    total = cart.sumOf { it.offerPrice },
                     deliveryZone = deliveryZone, onDeliveryZone = { deliveryZone = it },
                     deliveryCharge = deliveryCharge,
                     submitting = checkoutBusy,
@@ -323,7 +333,8 @@ fun XovaApp() {
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
                                 onAdmin = { },
-                                onDetails = { product -> selectedProduct = product; route = "product_detail" }
+                                onOffers = { route = "offers" },
+                                onDetails = { product -> productReturnRoute = "store"; selectedProduct = product; route = "product_detail" }
                             )
                             "Categories" -> ShopScreen(
                                 categories = categories,
@@ -341,7 +352,8 @@ fun XovaApp() {
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
                                 onAdmin = { },
-                                onDetails = { product -> selectedProduct = product; route = "product_detail" }
+                                onOffers = { route = "offers" },
+                                onDetails = { product -> productReturnRoute = "store"; selectedProduct = product; route = "product_detail" }
                             )
                             "Cart" -> CartScreen(
                                 cart = cart,
@@ -562,7 +574,7 @@ fun ShopScreen(
     selectedCategory: String, onCategory: (String) -> Unit,
     products: List<Product>, cartCount: Int, onAdd: (Product) -> Unit,
     onWishlist: (Product) -> Unit,
-    onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit,
+    onCart: () -> Unit, onLogin: () -> Unit, onAdmin: () -> Unit, onOffers: () -> Unit,
     onDetails: (Product) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
@@ -623,7 +635,7 @@ fun ShopScreen(
         )
         Spacer(Modifier.height(12.dp))
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().clickable { onOffers() },
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF173322))
         ) {
@@ -745,7 +757,10 @@ fun ShopScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(product.category.uppercase(), color = XovaGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(product.name, color = XovaText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                        Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                        if (product.discountPercent > 0) {
+                            Text("৳${product.price}", color = XovaMuted, fontSize = 11.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+                            Text("৳${product.offerPrice}  ·  ${product.discountPercent}% OFF", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                        } else Text("৳${product.price}", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 17.sp)
                         Text(if (product.stock > 0) "Stock: ${product.stock} · COD available" else "Out of stock", color = if (product.stock > 0) XovaMuted else Color(0xFFFF7777), fontSize = 10.sp)
                         TextButton(onClick = { onDetails(product) }) { Text("View details", color = XovaGreen, fontSize = 11.sp) }
                     }
@@ -781,6 +796,43 @@ fun ShopScreen(
 
 
 @Composable
+fun OfferProductsScreen(products: List<Product>, onBack: () -> Unit, onDetails: (Product) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+        TopBar("UP TO 50% OFF", onBack)
+        Text("EXCLUSIVE XOVA OFFERS", color = XovaGreen, fontSize = 20.sp, fontWeight = FontWeight.Black)
+        Text("Discounted products selected by XOVA", color = XovaMuted, fontSize = 12.sp)
+        if (products.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("এখন কোনো Offer Product নেই। নতুন অফার শিগগিরই আসবে।", color = XovaMuted)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(products, key = { it.id ?: it.name }) { product ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { onDetails(product) },
+                        colors = CardDefaults.cardColors(containerColor = XovaPanel),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (!product.imageUrl.isNullOrBlank()) AsyncImage(model = product.imageUrl, contentDescription = product.name, modifier = Modifier.size(88.dp), contentScale = ContentScale.Crop)
+                            else Box(Modifier.size(88.dp).background(Color(0xFF22362A), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) { Text(product.emoji, fontSize = 34.sp) }
+                            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("${product.discountPercent}% OFF", color = XovaGreen, fontWeight = FontWeight.Black)
+                                Text(product.name, color = XovaText, fontWeight = FontWeight.Bold)
+                                Text("৳${product.price}", color = XovaMuted, fontSize = 12.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+                                Text("৳${product.offerPrice}", color = XovaGreen, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                                Text("Tap to view details", color = XovaMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 11.sp)
+    }
+}
+
+@Composable
 fun ProductDetailScreen(
     product: Product,
     onBack: () -> Unit,
@@ -813,7 +865,10 @@ fun ProductDetailScreen(
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(product.category.uppercase(), color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(product.name, color = XovaText, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("৳${product.price}", color = XovaGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                if (product.discountPercent > 0) {
+                    Text("৳${product.price}", color = XovaMuted, fontSize = 16.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+                    Text("৳${product.offerPrice}  ·  ${product.discountPercent}% OFF", color = XovaGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                } else Text("৳${product.price}", color = XovaGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(if (product.id.isNullOrBlank()) "Demo preview — Admin থেকে real product যোগ করতে হবে" else if (product.stock > 0) "In stock: ${product.stock}" else "Out of stock", color = if (product.id.isNullOrBlank()) XovaMuted else if (product.stock > 0) XovaMuted else Color(0xFFFF7777))
                 Text(product.description.ifBlank { "Premium XOVA jewellery. Cash on Delivery available across Bangladesh." }, color = XovaText)
                 if (product.id.isNullOrBlank()) Text("এটি শুধু Demo Preview। অর্ডার করতে Admin Dashboard → Products থেকে আসল পণ্য যোগ করুন।", color = Color(0xFFFFC56B), fontSize = 12.sp)
@@ -848,7 +903,10 @@ fun CartScreen(cart: List<Product>, onBack: () -> Unit, onRemove: (Product) -> U
                         }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(p.name, color = XovaText, fontWeight = FontWeight.Bold)
-                            Text("৳${p.price}", color = XovaGreen)
+                            if (p.discountPercent > 0) {
+                                Text("৳${p.price}", color = XovaMuted, fontSize = 11.sp, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
+                                Text("৳${p.offerPrice} · ${p.discountPercent}% OFF", color = XovaGreen)
+                            } else Text("৳${p.price}", color = XovaGreen)
                         }
                         IconButton(onClick = { onRemove(p) }) {
                             Icon(Icons.Default.Delete, contentDescription = "Remove", tint = Color(0xFFFF7777))
@@ -856,7 +914,7 @@ fun CartScreen(cart: List<Product>, onBack: () -> Unit, onRemove: (Product) -> U
                     }
                 }
             }
-            Text("Total: ৳${cart.sumOf { it.price }}", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Total: ৳${cart.sumOf { it.offerPrice }}", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
             Button(onClick = onCheckout, modifier = Modifier.fillMaxWidth()) { Text("Checkout • Cash on Delivery") }
         }
@@ -1130,6 +1188,10 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
     var customers by remember { mutableStateOf<List<XovaAdminCustomer>>(emptyList()) }
     var name by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("Necklace") }
+    var categoryDraft by remember { mutableStateOf("") }
+    var categories by remember { mutableStateOf(listOf("Necklace", "Bracelet", "Earrings", "Ring")) }
+    var discountPercent by remember { mutableStateOf("0") }
+    var offerEdits by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("0") }
     var imageUrl by remember { mutableStateOf("") }
@@ -1206,6 +1268,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
             bannerTitle = settings.bannerTitle
             bannerSubtitle = settings.bannerSubtitle
             bannerBadge = settings.bannerBadge
+            categories = settings.categories
             bannerImage1 = settings.bannerImageUrls.getOrNull(0).orEmpty()
             bannerImage2 = settings.bannerImageUrls.getOrNull(1).orEmpty()
             bannerImage3 = settings.bannerImageUrls.getOrNull(2).orEmpty()
@@ -1221,12 +1284,12 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
         }.onFailure { status = "লিংক খোলা যায়নি: ${it.message.orEmpty()}" }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp).then(if (section == "Products" || section == "Branding" || section == "Database") Modifier.verticalScroll(rememberScrollState()) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp).then(if (section == "Products" || section == "Offers" || section == "Branding" || section == "Database") Modifier.verticalScroll(rememberScrollState()) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TopBar("Admin Dashboard", onBack)
         Text("XOVA ADMIN CONTROL", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("Overview", "Products", "Orders", "Customers", "Branding", "Database").forEach { tab ->
+                listOf("Overview", "Products", "Offers", "Orders", "Customers", "Branding", "Database").forEach { tab ->
                     FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
                 }
             }
@@ -1317,11 +1380,26 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
             }
             "Products" -> {
                 OutlinedTextField(name, { name = it }, label = { Text("Product name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Necklace", "Bracelet", "Earrings", "Ring").forEach { cat ->
-                        FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
-                    }
+                Text("Product Category", color = XovaGreen, fontWeight = FontWeight.Bold)
+                Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categories.forEach { cat -> FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) }) }
                 }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(categoryDraft, { categoryDraft = it }, label = { Text("New category name") }, modifier = Modifier.weight(1f), singleLine = true)
+                    Button(onClick = {
+                        val clean = categoryDraft.trim()
+                        if (clean.isBlank()) status = "নতুন Category-এর নাম লিখুন।"
+                        else if (categories.any { it.equals(clean, true) }) { category = categories.first { it.equals(clean, true) }; categoryDraft = "" }
+                        else {
+                            busy = true
+                            XovaApi.saveAdminCategory(context, clean) { ok, result ->
+                                busy = false; status = result
+                                if (ok) { categories = categories + clean; category = clean; categoryDraft = "" }
+                            }
+                        }
+                    }, enabled = !busy) { Text("+ Add") }
+                }
+                OutlinedTextField(discountPercent, { discountPercent = it }, label = { Text("Discount percent (0–95)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(price, { price = it }, label = { Text("Price ৳") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     OutlinedTextField(stock, { stock = it }, label = { Text("Stock") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
@@ -1344,14 +1422,15 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                 Button(onClick = {
                     val p = price.toIntOrNull()
                     val s = stock.toIntOrNull()
-                    if (name.isBlank() || p == null || p < 0 || s == null || s < 0) {
-                        status = "Product name, valid price and stock দিন।"
+                    val discount = discountPercent.toIntOrNull()
+                    if (name.isBlank() || category.isBlank() || p == null || p < 0 || s == null || s < 0 || discount == null || discount !in 0..95) {
+                        status = "Product name, category, price, stock ও 0–95% discount সঠিকভাবে দিন।"
                     } else {
                         busy = true
-                        XovaApi.saveAdminProduct(context, editingId, name, category, p, s, imageUrl, description) { ok, result ->
+                        XovaApi.saveAdminProduct(context, editingId, name, category, p, s, imageUrl, description, discount) { ok, result ->
                             busy = false; status = result
                             if (ok) {
-                                name = ""; price = ""; stock = "0"; imageUrl = ""; description = ""; editingId = null
+                                name = ""; price = ""; stock = "0"; imageUrl = ""; description = ""; discountPercent = "0"; editingId = null
                                 reload()
                             }
                         }
@@ -1359,7 +1438,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                 }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text(if (busy) "Saving..." else if (editingId == null) "ADD PRODUCT" else "UPDATE PRODUCT")
                 }
-                if (editingId != null) TextButton(onClick = { editingId = null; name = ""; price = ""; stock = "0"; imageUrl = ""; description = "" }) { Text("Cancel edit") }
+                if (editingId != null) TextButton(onClick = { editingId = null; name = ""; price = ""; stock = "0"; imageUrl = ""; description = ""; discountPercent = "0" }) { Text("Cancel edit") }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     products.forEach { p ->
                         Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
@@ -1367,16 +1446,56 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                                 AsyncImage(model = p.imageUrl, contentDescription = p.name, modifier = Modifier.size(54.dp), contentScale = ContentScale.Crop)
                                 Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                                     Text(p.name, color = XovaText, fontWeight = FontWeight.Bold)
-                                    Text("${p.category} · ৳${p.price} · Stock ${p.stock}", color = XovaMuted, fontSize = 12.sp)
+                                    Text("${p.category} · ৳${p.price} · Stock ${p.stock} · ${p.discountPercent}% OFF", color = XovaMuted, fontSize = 12.sp)
                                 }
                                 TextButton(onClick = {
-                                    editingId = p.id; name = p.name; category = p.category
+                                    editingId = p.id; name = p.name; category = p.category; discountPercent = p.discountPercent.toString()
                                     price = p.price.toString(); stock = p.stock.toString()
                                     imageUrl = p.imageUrl.orEmpty(); description = p.description
                                 }) { Text("Edit") }
                                 TextButton(onClick = {
                                     XovaApi.deleteAdminProduct(context, p.id) { ok, result -> status = result; if (ok) reload() }
                                 }) { Text("Delete", color = Color(0xFFFF7777)) }
+                            }
+                        }
+                    }
+                }
+            }
+            "Offers" -> {
+                val discountedProducts = products.filter { it.discountPercent > 0 }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("HOME PAGE — UP TO 50% OFF", color = XovaGreen, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    Text("এখানে প্রতিটি পণ্যের Discount পরিবর্তন বা 0 দিলে Offer থেকে সরাতে পারবে। নতুন Offer Product যোগ করতে Products tab-এ গিয়ে Discount দিয়ে Product upload করো।", color = XovaMuted, fontSize = 12.sp)
+                    if (discountedProducts.isEmpty()) Text("এখনো কোনো Offer Product নেই। Products tab থেকে Discount দিয়ে পণ্য যোগ করো।", color = XovaMuted)
+                    discountedProducts.forEach { product ->
+                        var editValue by remember(product.id, product.discountPercent) { mutableStateOf(offerEdits[product.id] ?: product.discountPercent.toString()) }
+                        Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AsyncImage(model = product.imageUrl, contentDescription = product.name, modifier = Modifier.size(62.dp), contentScale = ContentScale.Crop)
+                                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                        Text(product.name, color = XovaText, fontWeight = FontWeight.Bold)
+                                        Text("৳${product.price} → ৳${(product.price * (100 - product.discountPercent) + 50) / 100}", color = XovaGreen)
+                                    }
+                                }
+                                OutlinedTextField(editValue, { editValue = it }, label = { Text("Discount percent (0–95)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        val value = editValue.toIntOrNull()
+                                        if (value == null || value !in 0..95) status = "0 থেকে 95 এর মধ্যে Discount লিখুন।"
+                                        else {
+                                            busy = true
+                                            XovaApi.saveAdminDiscount(context, product.id, value) { ok, result ->
+                                                busy = false; status = result
+                                                if (ok) reload()
+                                            }
+                                        }
+                                    }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("SAVE OFFER") }
+                                    OutlinedButton(onClick = {
+                                        busy = true
+                                        XovaApi.saveAdminDiscount(context, product.id, 0) { ok, result -> busy = false; status = result; if (ok) reload() }
+                                    }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("REMOVE OFFER") }
+                                }
                             }
                         }
                     }
