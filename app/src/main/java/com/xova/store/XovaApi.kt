@@ -328,7 +328,7 @@ object XovaApi {
 
     fun uploadAdminImage(context: Context, uri: Uri, folder: String, callback: (Boolean, String) -> Unit) {
         try {
-            val mime = context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
+            val mime = context.contentResolver.getType(uri)?.lowercase()?.takeIf { it in setOf("image/jpeg", "image/png", "image/webp", "image/gif") } ?: throw IOException("শুধু JPG, PNG, WEBP বা GIF ছবি আপলোড করা যাবে।")
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("Image file could not be opened")
             if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) { callback(false, "ছবির সাইজ ৮ MB-এর মধ্যে হতে হবে।"); return }
             val extension = when (mime.lowercase()) { "image/png" -> "png"; "image/webp" -> "webp"; "image/gif" -> "gif"; else -> "jpg" }
