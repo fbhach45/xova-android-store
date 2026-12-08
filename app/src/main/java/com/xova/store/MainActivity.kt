@@ -1,6 +1,9 @@
 package com.xova.store
 
 import android.os.Bundle
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -899,6 +902,36 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
     var logoImage by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Loading admin data...") }
     var busy by remember { mutableStateOf(false) }
+    val productImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            busy = true
+            status = "Product photo uploading..."
+            XovaApi.uploadAdminImage(context, uri, "products") { ok, result ->
+                busy = false
+                if (ok) { imageUrl = result; status = "Product photo uploaded." } else status = result
+            }
+        }
+    }
+    val logoImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            busy = true
+            status = "Logo uploading..."
+            XovaApi.uploadAdminImage(context, uri, "branding") { ok, result ->
+                busy = false
+                if (ok) { logoImage = result; status = "Logo uploaded." } else status = result
+            }
+        }
+    }
+    val bannerImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            busy = true
+            status = "Banner uploading..."
+            XovaApi.uploadAdminImage(context, uri, "branding") { ok, result ->
+                busy = false
+                if (ok) { bannerImage = result; status = "Banner uploaded." } else status = result
+            }
+        }
+    }
 
     fun reload() {
         XovaApi.loadProducts(context) { rows, error ->
@@ -1021,10 +1054,12 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
             }
             "Branding" -> {
                 OutlinedTextField(logoImage, { logoImage = it }, label = { Text("App logo image URL") }, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = { logoImagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UPLOAD APP LOGO FROM GALLERY") }
                 OutlinedTextField(bannerTitle, { bannerTitle = it }, label = { Text("Home banner title") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(bannerSubtitle, { bannerSubtitle = it }, label = { Text("Home banner subtitle") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(bannerBadge, { bannerBadge = it }, label = { Text("Offer badge") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(bannerImage, { bannerImage = it }, label = { Text("Home banner image URL") }, modifier = Modifier.fillMaxWidth())
+                OutlinedButton(onClick = { bannerImagePicker.launch("image/*") }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("UPLOAD HOME BANNER FROM GALLERY") }
                 Button(onClick = {
                     busy = true
                     XovaApi.saveBranding(context, logoImage, bannerTitle, bannerSubtitle, bannerBadge, bannerImage) { ok, result ->
