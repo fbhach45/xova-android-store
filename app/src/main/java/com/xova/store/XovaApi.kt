@@ -1,6 +1,8 @@
 package com.xova.store
 
 import android.content.Context
+import android.net.Uri
+import java.util.UUID
 import android.os.Handler
 import android.os.Looper
 import okhttp3.Call
@@ -225,6 +227,50 @@ object XovaApi {
                 }
             }
         })
+    }
+
+    fun uploadAdminImage(context: Context, uri: Uri, folder: String, callback: (Boolean, String) -> Unit) {
+        try {
+            val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+            if (!mime.startsWith("image/")) {
+                callback(false, "শুধু image file upload করা যাবে।")
+                return
+            }
+            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                ?: throw IOException("Image file could not be opened")
+            if (bytes.isEmpty() || bytes.size > 8 * 1024 * 1024) {
+                callback(false, "ছবির সাইজ ৮ MB-এর মধ্যে হতে হবে।")
+                return
+            }
+            val extension = when (mime.lowercase()) {
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                else -> "jpg"
+            }
+            val path = "$folder/${UUID.randomUUID()}.$extension"
+            val req = request(context, "storage/v1/object/xova-product-images/$path")
+                .addHeader("Content-Type", mime)
+                .addHeader("x-upsert", "true")
+                .put(bytes.toRequestBody(mime.toMediaType()))
+                .build()
+            client.newCall(req).enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    main.post { callback(false, "ছবি upload হয়নি। Internet connection দেখো।") }
+                }
+                override fun onResponse(call: Call, response: Response) {
+                    response.use {
+                        val ok = it.isSuccessful
+                        val url = "$BASE/storage/v1/object/public/xova-product-images/$path"
+                        main.post {
+                            callback(ok, if (ok) url else "ছবি upload ব্যর্থ (HTTP ${it.code})। Bucket permission পরীক্ষা করতে হবে।")
+                        }
+                    }
+                }
+            })
+        } catch (e: Exception) {
+            main.post { callback(false, "ছবি পড়া যায়নি: ${e.message ?: "Unknown error"}") }
+        }
     }
 
     fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, callback: (Boolean, String) -> Unit) {
