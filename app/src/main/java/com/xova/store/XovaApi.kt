@@ -24,7 +24,8 @@ data class XovaRemoteProduct(
     val category: String,
     val price: Int,
     val stock: Int,
-    val imageUrl: String?
+    val imageUrl: String?,
+    val description: String = ""
 )
 
 
