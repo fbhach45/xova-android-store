@@ -7,7 +7,16 @@
 <main>
 <section id="login" class="panel" style="max-width:430px;margin:50px auto"><h2>Admin Login</h2><p class="muted">Sign in using your registered admin phone number.</p><input id="phone" placeholder="01XXXXXXXXX"><input id="password" type="password" placeholder="Password"><button id="signin">Login securely</button><p id="loginmsg" class="muted"></p></section>
 <section id="dashboard" class="hidden">
-<div class="grid"><div class="panel"><small>PRODUCTS</small><h2 id="productCount">0</h2></div><div class="panel"><small>TOTAL ORDERS</small><h2 id="orderCount">0</h2></div><div class="panel"><small>REGISTERED CUSTOMERS</small><h2 id="customerCount">—</h2></div><div class="panel"><small>ORDER REVENUE</small><h2 id="revenue">৳0</h2></div></div>
+<div class="grid">
+<div class="panel"><small>PRODUCTS</small><h2 id="productCount">0</h2></div>
+<div class="panel"><small>TOTAL ORDERS</small><h2 id="orderCount">0</h2></div>
+<div class="panel"><small>REGISTERED CUSTOMERS</small><h2 id="customerCount">—</h2></div>
+<div class="panel"><small>ORDER REVENUE</small><h2 id="revenue">৳0</h2><small>Cancelled / returned excluded</small></div>
+<div class="panel"><small>TODAY SALES</small><h2 id="todayRevenue">৳0</h2><small id="todayOrderCount">0 orders</small></div>
+<div class="panel"><small>THIS MONTH SALES</small><h2 id="monthRevenue">৳0</h2><small id="monthOrderCount">0 orders</small></div>
+<div class="panel"><small>DELIVERED SALES</small><h2 id="deliveredRevenue">৳0</h2></div>
+<div class="panel"><small>PENDING ORDERS</small><h2 id="pendingCount">0</h2></div>
+</div>
 <div class="panel"><h2>Product Management</h2><div class="grid"><input id="pname" placeholder="Product name"><select id="pcat"><option>Necklace</option><option>Bracelet</option><option>Earrings</option><option>Ring</option></select><input id="pprice" type="number" min="0" placeholder="Price (৳)"><input id="pstock" type="number" min="0" placeholder="Stock quantity"><input id="pimage" type="file" accept="image/*"><textarea id="pdesc" placeholder="Product description"></textarea></div><button id="saveProduct">Add product</button><p id="editHint" class="muted"></p><div id="products"></div></div>
 <div class="panel"><h2>Order Management</h2><div id="orders"></div></div>
 <div class="panel"><h2>App Logo</h2><input id="logoFile" type="file" accept="image/*"><button id="saveLogo">Upload / Change XOVA Logo</button><p class="muted">Logo is stored in Supabase Storage. App logo display will use the saved setting once the mobile app setting sync is connected.</p></div>
@@ -23,7 +32,36 @@ function status(t){$('status').textContent=t}
 async function requireAdmin(){const {data:{user}}=await supabase.auth.getUser();if(!user)throw Error('Please login.');const {data,error}=await supabase.from('profiles').select('role').eq('id',user.id).single();if(error||data.role!=='admin'){await supabase.auth.signOut();throw Error('Access denied. This account is not an XOVA admin.')} $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');await refresh();await loadBranding()}
 $('signin').onclick=async()=>{ $('loginmsg').textContent='Checking account...';const {error}=await supabase.auth.signInWithPassword({email:loginEmail($('phone').value),password:$('password').value});if(error){$('loginmsg').textContent=error.message;return}try{await requireAdmin()}catch(e){$('loginmsg').textContent=e.message}};
 $('logout').onclick=async()=>{await supabase.auth.signOut();location.reload()};
-async function refresh(){const [{data:ps,error:pe},{data:os,error:oe},{data:cs,count:cc,error:ce}]=await Promise.all([supabase.from('products').select('*').order('created_at',{ascending:false}),supabase.from('orders').select('*').order('created_at',{ascending:false}),supabase.from('profiles').select('id,full_name,phone,created_at',{count:'exact'}).order('created_at',{ascending:false})]);if(pe||oe||ce){status((pe||oe).message);return} $('productCount').textContent=ps.length;$('orderCount').textContent=os.length;$('customerCount').textContent=cc??'—';$('revenue').textContent='৳'+os.filter(o=>o.status!=='Cancelled').reduce((a,o)=>a+Number(o.total),0).toLocaleString('en-US');$('products').innerHTML=ps.map(p=>`<div class="row"><img src="${p.image_url||''}" alt=""><div style="flex:1"><b>${esc(p.name)}</b><br><small>${esc(p.category)} · ৳${p.price} · Stock ${p.stock}</small></div><button class="secondary" data-edit="${p.id}" style="width:auto">Edit</button><button class="danger" data-del="${p.id}" style="width:auto">Delete</button></div>`).join('')||'<p class="muted">No products yet.</p>';$('customers').innerHTML=(cs||[]).map(c=>'<div class="row"><div><b>'+esc(c.full_name||'Customer')+'</b><br><small>'+esc(c.phone||'No phone')+'</small></div></div>').join('')||'<p class="muted">No customers yet.</p>';$('orders').innerHTML=os.map(o=>`<div class="row"><div style="flex:1"><b>${esc(o.customer_name)}</b><br><small>${esc(o.phone)} · ৳${o.total} · ${new Date(o.created_at).toLocaleString()}</small><br><small>${esc(o.address)}</small></div><select data-status="${o.id}" style="max-width:160px">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled','Returned'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')||'<p class="muted">No orders yet.</p>';document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProduct(ps.find(p=>p.id===b.dataset.edit)));document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteProduct(b.dataset.del));document.querySelectorAll('[data-status]').forEach(sel=>sel.onchange=()=>updateStatus(sel.dataset.status,sel.value))}
+async function refresh(){
+ const [{data:ps,error:pe},{data:os,error:oe},{data:cs,count:cc,error:ce}]=await Promise.all([
+  supabase.from('products').select('*').order('created_at',{ascending:false}),
+  supabase.from('orders').select('*').order('created_at',{ascending:false}).limit(1000),
+  supabase.from('profiles').select('id,full_name,phone,created_at',{count:'exact'}).eq('role','customer').order('created_at',{ascending:false})
+ ]);
+ if(pe||oe||ce){status((pe||oe||ce).message);return}
+ const money=n=>'৳'+Number(n||0).toLocaleString('en-BD');
+ const dateKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
+ const today=dateKey(new Date()),month=today.slice(0,7);
+ const active=os.filter(o=>!['Cancelled','Returned'].includes(o.status));
+ const todayOrders=os.filter(o=>dateKey(o.created_at)===today);
+ const monthOrders=os.filter(o=>dateKey(o.created_at).startsWith(month));
+ $('productCount').textContent=ps.length;
+ $('orderCount').textContent=os.length;
+ $('customerCount').textContent=cc??'—';
+ $('revenue').textContent=money(active.reduce((a,o)=>a+Number(o.total),0));
+ $('todayRevenue').textContent=money(todayOrders.filter(o=>!['Cancelled','Returned'].includes(o.status)).reduce((a,o)=>a+Number(o.total),0));
+ $('todayOrderCount').textContent=todayOrders.length+' orders';
+ $('monthRevenue').textContent=money(monthOrders.filter(o=>!['Cancelled','Returned'].includes(o.status)).reduce((a,o)=>a+Number(o.total),0));
+ $('monthOrderCount').textContent=monthOrders.length+' orders';
+ $('deliveredRevenue').textContent=money(os.filter(o=>o.status==='Delivered').reduce((a,o)=>a+Number(o.total),0));
+ $('pendingCount').textContent=os.filter(o=>o.status==='Pending').length;
+ $('products').innerHTML=ps.map(p=>`<div class="row"><img src="${p.image_url||''}" alt=""><div style="flex:1"><b>${esc(p.name)}</b><br><small>${esc(p.category)} · ৳${p.price} · Stock ${p.stock}</small></div><button class="secondary" data-edit="${p.id}" style="width:auto">Edit</button><button class="danger" data-del="${p.id}" style="width:auto">Delete</button></div>`).join('')||'<p class="muted">No products yet.</p>';
+ $('customers').innerHTML=(cs||[]).map(c=>'<div class="row"><div><b>'+esc(c.full_name||'Customer')+'</b><br><small>'+esc(c.phone||'No phone')+'</small></div></div>').join('')||'<p class="muted">No customers yet.</p>';
+ $('orders').innerHTML=os.map(o=>`<div class="row"><div style="flex:1"><b>${esc(o.customer_name)}</b><br><small>${esc(o.phone)} · ${money(o.total)} · Delivery ${money(o.delivery_charge||0)} · ${new Date(o.created_at).toLocaleString()}</small><br><small>${esc(o.address)}</small></div><select data-status="${o.id}" style="max-width:160px">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled','Returned'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')||'<p class="muted">No orders yet.</p>';
+ document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProduct(ps.find(p=>p.id===b.dataset.edit)));
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteProduct(b.dataset.del));
+ document.querySelectorAll('[data-status]').forEach(sel=>sel.onchange=()=>updateStatus(sel.dataset.status,sel.value));
+}
 function esc(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function editProduct(p){editing=p.id;$('pname').value=p.name;$('pcat').value=p.category;$('pprice').value=p.price;$('pstock').value=p.stock;$('pdesc').value=p.description||'';$('editHint').textContent='Editing: '+p.name+' (Save to update)';$('saveProduct').textContent='Update product'}
 async function uploadImage(file,prefix){if(!file)return null;const ext=(file.name.split('.').pop()||'jpg').toLowerCase();const path=prefix+'/'+crypto.randomUUID()+'.'+ext;const {error}=await supabase.storage.from('xova-product-images').upload(path,file,{upsert:false,contentType:file.type});if(error)throw error;return supabase.storage.from('xova-product-images').getPublicUrl(path).data.publicUrl}
