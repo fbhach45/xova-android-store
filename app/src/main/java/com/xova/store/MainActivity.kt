@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -665,6 +666,26 @@ fun ShopScreen(
                     Text("NEW COLLECTION  →", color = XovaGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
+        Spacer(Modifier.height(10.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFF10251A),
+            shape = RoundedCornerShape(10.dp)
+        ) {
+            Text(
+                text = "WELCOME TO XOVA COLLECTION  ✦  EVERY FRIDAY OFFER 50% OFF  ✦  WELCOME TO XOVA COLLECTION  ✦  EVERY FRIDAY OFFER 50% OFF  ✦",
+                modifier = Modifier.fillMaxWidth().basicMarquee(
+                    iterations = Int.MAX_VALUE,
+                    velocity = 48.dp
+                ).padding(vertical = 11.dp, horizontal = 10.dp),
+                color = XovaGreen,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.sp,
+                maxLines = 1,
+                softWrap = false
+            )
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
