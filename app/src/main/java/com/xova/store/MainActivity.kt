@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -588,9 +589,18 @@ fun ShopScreen(
         }
     }
     val filteredProducts = remember(products, searchText, selectedCategory) {
-        products.filter {
-            it.name.contains(searchText, ignoreCase = true) &&
-                (selectedCategory == "All" || it.category == selectedCategory)
+        val query = searchText.trim().lowercase().replace(Regex("\\s+"), " ")
+        val searchWords = query.split(" ").filter { it.isNotBlank() }
+        products.filter { product ->
+            val searchableText = listOf(
+                product.name,
+                product.category,
+                product.description,
+                product.price.toString(),
+                if (product.discountPercent > 0) "${product.discountPercent}% off offer discount" else ""
+            ).joinToString(" ").lowercase().replace(Regex("\\s+"), " ")
+            searchWords.all { word -> searchableText.contains(word) } &&
+                (selectedCategory == "All" || product.category.equals(selectedCategory, ignoreCase = true))
         }
     }
     LazyColumn(
@@ -631,7 +641,14 @@ fun ShopScreen(
                 focusedTextColor = XovaText,
                 unfocusedTextColor = XovaText,
                 cursorColor = XovaGreen
-            )
+            ),
+            trailingIcon = {
+                if (searchText.isNotEmpty()) {
+                    IconButton(onClick = { searchText = "" }) {
+                        Icon(Icons.Default.Close, contentDescription = "Clear search", tint = XovaGreen)
+                    }
+                }
+            }
         )
         Spacer(Modifier.height(12.dp))
         Card(
@@ -727,6 +744,29 @@ fun ShopScreen(
             Spacer(Modifier.weight(1f))
             Text("${filteredProducts.size} ITEMS", color = XovaMuted, fontSize = 10.sp)
         }
+        }
+        if (filteredProducts.isEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 34.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("⌕", color = XovaGreen, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (searchText.isNotBlank()) "No products found for \"${searchText.trim()}\"" else "No products in this category yet",
+                        color = XovaText,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text("Try another product name or category.", color = XovaMuted, fontSize = 12.sp)
+                    if (searchText.isNotBlank() || selectedCategory != "All") {
+                        TextButton(onClick = { searchText = ""; onCategory("All") }) {
+                            Text("Clear Search & Category", color = XovaGreen)
+                        }
+                    }
+                }
+            }
         }
         items(
             items = filteredProducts,
