@@ -18,6 +18,13 @@ object XovaAuth {
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // Internally map the mobile number to a deterministic email for Supabase
+    // Email/Password auth. Customers still enter only their phone and password.
+    private fun loginEmail(normalizedPhone: String): String {
+        val digits = normalizedPhone.filter { it.isDigit() }
+        return "p$digits@customers.xova.app"
+    }
+
     fun normalizePhone(input: String): String {
         val digits = input.filter { it.isDigit() }
         return when {
@@ -37,10 +44,10 @@ object XovaAuth {
     ) {
         val phone = normalizePhone(phoneInput)
         val body = JSONObject()
-            .put("phone", phone)
+            .put("email", loginEmail(phone))
             .put("password", password)
-            .put("data", JSONObject().put("full_name", fullName))
-        sendAuthRequest(context, "signup", body, callback)
+            .put("data", JSONObject().put("full_name", fullName).put("phone", phone))
+        sendAuthRequest(context, "signup", body, callback, phone)
     }
 
     fun signIn(
@@ -51,16 +58,17 @@ object XovaAuth {
     ) {
         val phone = normalizePhone(phoneInput)
         val body = JSONObject()
-            .put("phone", phone)
+            .put("email", loginEmail(phone))
             .put("password", password)
-        sendAuthRequest(context, "token?grant_type=password", body, callback)
+        sendAuthRequest(context, "token?grant_type=password", body, callback, phone)
     }
 
     private fun sendAuthRequest(
         context: Context,
         endpoint: String,
         payload: JSONObject,
-        callback: (Boolean, String) -> Unit
+        callback: (Boolean, String) -> Unit,
+        customerPhone: String
     ) {
         val request = Request.Builder()
             .url("${BuildConfig.SUPABASE_URL}/auth/v1/$endpoint")
@@ -91,11 +99,12 @@ object XovaAuth {
                                 .putString("refresh_token", result?.optString("refresh_token"))
                                 .putString("user_id", user?.optString("id"))
                                 .putString("customer_name", metadata?.optString("full_name").orEmpty())
-                                .putString("customer_phone", user?.optString("phone").orEmpty())
+                                .putString("customer_phone", metadata?.optString("phone").orEmpty().ifBlank { customerPhone })
                                 .apply()
                         }
-                        val message = if (accessToken.isBlank() && endpoint == "signup") {
-                            "Registration submitted. If phone verification is enabled, verify the SMS code before login."
+                        val message = if (endpoint == "signup") {
+                            if (accessToken.isBlank()) "Account created. Please login with your mobile number and password."
+                            else "XOVA account created successfully."
                         } else {
                             "Welcome to XOVA! Login successful."
                         }
