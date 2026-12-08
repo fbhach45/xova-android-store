@@ -1008,7 +1008,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
             }
             TextButton(onClick = { reload() }) { Text("Refresh", color = XovaGreen) }
         }
-        Text("Products: \${products.size}   Orders: \${orders.size}   Customers: \${customers.size}", color = XovaMuted, fontSize = 12.sp)
+        Text("Products: ${products.size}   Orders: ${orders.size}   Customers: ${customers.size}", color = XovaMuted, fontSize = 12.sp)
         when (section) {
             "Overview" -> {
                 val zone = java.time.ZoneId.of("Asia/Dhaka")
@@ -1027,7 +1027,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                         Card(colors = CardDefaults.cardColors(containerColor = XovaPanel), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(16.dp)) {
                                 Text("TOTAL SALES VALUE", color = XovaMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                Text("৳\${revenue}", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                                Text("৳${revenue}", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black)
                                 Text("Cancelled ও Returned order বাদে", color = XovaMuted, fontSize = 11.sp)
                             }
                         }
@@ -1038,14 +1038,14 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                                 Column(Modifier.padding(13.dp)) {
                                     Text("TODAY ORDERS", color = XovaMuted, fontSize = 10.sp)
                                     Text(todayOrders.size.toString(), color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                    Text("৳\${todayOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
+                                    Text("৳${todayOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
                                 }
                             }
                             Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
                                 Column(Modifier.padding(13.dp)) {
                                     Text("THIS MONTH", color = XovaMuted, fontSize = 10.sp)
                                     Text(monthOrders.size.toString(), color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                    Text("৳\${monthOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
+                                    Text("৳${monthOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
                                 }
                             }
                         }
@@ -1055,7 +1055,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                             Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
                                 Column(Modifier.padding(13.dp)) {
                                     Text("DELIVERED SALES", color = XovaMuted, fontSize = 10.sp)
-                                    Text("৳\${deliveredRevenue}", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                    Text("৳${deliveredRevenue}", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
@@ -1070,11 +1070,11 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                         Card(colors = CardDefaults.cardColors(containerColor = XovaPanel), modifier = Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("STORE SUMMARY", color = XovaGreen, fontWeight = FontWeight.Bold)
-                                Text("Products: \${products.size}", color = XovaText)
-                                Text("Registered customers: \${customers.size}", color = XovaText)
-                                Text("Total orders: \${orders.size}", color = XovaText)
-                                Text("Delivered orders: \${orders.count { it.status == "Delivered" }}", color = XovaText)
-                                Text("Stock remaining: \${products.sumOf { it.stock }} items", color = XovaText)
+                                Text("Products: ${products.size}", color = XovaText)
+                                Text("Registered customers: ${customers.size}", color = XovaText)
+                                Text("Total orders: ${orders.size}", color = XovaText)
+                                Text("Delivered orders: ${orders.count { it.status == "Delivered" }}", color = XovaText)
+                                Text("Stock remaining: ${products.sumOf { it.stock }} items", color = XovaText)
                             }
                         }
                     }
