@@ -74,6 +74,11 @@ fun XovaApp() {
     var address by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var storeProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
+    var appLogoUrl by remember { mutableStateOf<String?>(null) }
+    var homeBannerImageUrl by remember { mutableStateOf<String?>(null) }
+    var homeBannerTitle by remember { mutableStateOf("Elegance in Every Detail.") }
+    var homeBannerSubtitle by remember { mutableStateOf("Discover your signature style with our premium collection.") }
+    var homeBannerBadge by remember { mutableStateOf("UP TO 50% OFF") }
     var checkoutBusy by remember { mutableStateOf(false) }
     var adminTapCount by remember { mutableIntStateOf(0) }
     var orderHistory by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -84,6 +89,13 @@ fun XovaApp() {
     val visibleProducts = if (selectedCategory == "All") catalogue
         else catalogue.filter { it.category == selectedCategory }
     LaunchedEffect(Unit) {
+        XovaApi.loadAppSettings(context) { settings ->
+            appLogoUrl = settings.logoUrl
+            homeBannerImageUrl = settings.bannerImageUrl
+            homeBannerTitle = settings.bannerTitle
+            homeBannerSubtitle = settings.bannerSubtitle
+            homeBannerBadge = settings.bannerBadge
+        }
         XovaApi.loadProducts(context) { loaded, _ ->
             if (!loaded.isNullOrEmpty()) {
                 storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl) }
