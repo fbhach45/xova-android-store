@@ -43,6 +43,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -165,10 +168,14 @@ fun XovaApp() {
     val visibleProducts = if (selectedCategory == "All") catalogue
         else catalogue.filter { it.category == selectedCategory }
     fun refreshStoreData(onComplete: (() -> Unit)? = null) {
+        isStoreRefreshing = true
         var pendingLoads = 2
         fun finishOneLoad() {
             pendingLoads -= 1
-            if (pendingLoads == 0) onComplete?.invoke()
+            if (pendingLoads == 0) {
+                isStoreRefreshing = false
+                onComplete?.invoke()
+            }
         }
         XovaApi.loadAppSettings(context) { settings ->
             appLogoUrl = settings.logoUrl
@@ -185,6 +192,18 @@ fun XovaApp() {
                 storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl, it.description, it.stock, it.discountPercent, it.collectionTags) }
             }
             finishOneLoad()
+        }
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(route, selectedTab, lifecycleOwner) {
+        if (route == "store" && selectedTab in setOf("Home", "Categories")) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                refreshStoreData()
+                while (true) {
+                    kotlinx.coroutines.delay(60_000)
+                    refreshStoreData()
+                }
+            }
         }
     }
     LaunchedEffect(Unit) {
@@ -408,8 +427,6 @@ fun XovaApp() {
                                 bannerTitle = homeBannerTitle,
                                 bannerSubtitle = homeBannerSubtitle,
                                 bannerBadge = homeBannerBadge,
-                                isRefreshing = isStoreRefreshing,
-                                onRefresh = { isStoreRefreshing = true; refreshStoreData { isStoreRefreshing = false } },
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
                                 products = storeProducts.ifEmpty { demoProducts },
@@ -431,8 +448,6 @@ fun XovaApp() {
                                 bannerTitle = homeBannerTitle,
                                 bannerSubtitle = homeBannerSubtitle,
                                 bannerBadge = homeBannerBadge,
-                                isRefreshing = isStoreRefreshing,
-                                onRefresh = { isStoreRefreshing = true; refreshStoreData { isStoreRefreshing = false } },
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
                                 products = visibleProducts,
@@ -814,8 +829,6 @@ fun ShopScreen(
     bannerTitle: String,
     bannerSubtitle: String,
     bannerBadge: String,
-    isRefreshing: Boolean,
-    onRefresh: () -> Unit,
     selectedCategory: String, onCategory: (String) -> Unit,
     products: List<Product>, cartCount: Int, onAdd: (Product) -> Unit,
     onWishlist: (Product) -> Unit,
@@ -848,6 +861,17 @@ fun ShopScreen(
                 (selectedCategory == "All" || product.category.equals(selectedCategory, ignoreCase = true))
         }
     }
+    val searchSuggestions = remember(products, searchText) {
+        val query = searchText.trim().lowercase()
+        if (query.isBlank()) emptyList()
+        else products.filter { product ->
+            product.name.contains(query, ignoreCase = true) ||
+                product.category.contains(query, ignoreCase = true) ||
+                product.description.contains(query, ignoreCase = true)
+        }.distinctBy { it.name }.sortedBy {
+            if (it.name.startsWith(query, ignoreCase = true)) 0 else 1
+        }.take(5)
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -865,13 +889,6 @@ fun ShopScreen(
                 Column {
                     Text("XOVA", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                     Text("PREMIUM JEWELLERY", color = XovaMuted, fontSize = 10.sp, letterSpacing = 2.sp)
-                }
-            }
-            IconButton(onClick = onRefresh, enabled = !isRefreshing) {
-                if (isRefreshing) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = XovaGreen, strokeWidth = 2.dp)
-                } else {
-                    Text("↻", color = XovaGreen, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 }
             }
             IconButton(onClick = onCart) {
@@ -902,6 +919,31 @@ fun ShopScreen(
                 }
             }
         )
+        if (searchSuggestions.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                colors = CardDefaults.cardColors(containerColor = XovaPanel),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    searchSuggestions.forEach { suggestion ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { searchText = suggestion.name }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = null, tint = XovaMuted, modifier = Modifier.size(16.dp))
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(suggestion.name, color = XovaText, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text("${suggestion.category} · ৳${suggestion.offerPrice}", color = XovaMuted, fontSize = 11.sp)
+                            }
+                            Text("↗", color = XovaGreen, fontSize = 18.sp)
+                        }
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Card(
             modifier = Modifier.fillMaxWidth().clickable { onOffers() },
