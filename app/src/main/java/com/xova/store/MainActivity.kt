@@ -59,6 +59,42 @@ private val XovaMuted = Color(0xFF9AA79F)
 
 data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null, val description: String = "", val stock: Int = 99, val discountPercent: Int = 0, val collectionTags: List<String> = emptyList()) { val offerPrice: Int get() = if (discountPercent > 0) (price * (100 - discountPercent) + 50) / 100 else price }
 
+private fun wishlistKey(context: android.content.Context): String {
+    val userId = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE).getString("user_id", null)
+    return "wishlist_" + (userId?.takeIf { it.isNotBlank() } ?: "guest")
+}
+
+private fun readWishlist(context: android.content.Context): List<Product> {
+    val prefs = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+    val raw = prefs.getString(wishlistKey(context), null) ?: return emptyList()
+    return runCatching {
+        val array = JSONArray(raw)
+        (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            Product(
+                item.optString("name"), item.optString("category"), item.optInt("price"),
+                item.optString("emoji", "💎"),
+                item.optString("id").takeIf { it.isNotBlank() && it != "null" },
+                item.optString("imageUrl").takeIf { it.isNotBlank() && it != "null" },
+                item.optString("description"), item.optInt("stock", 99),
+                item.optInt("discountPercent")
+            )
+        }
+    }.getOrDefault(emptyList())
+}
+
+private fun writeWishlist(context: android.content.Context, products: List<Product>) {
+    val array = JSONArray()
+    products.forEach { p ->
+        array.put(JSONObject().put("name", p.name).put("category", p.category)
+            .put("price", p.price).put("emoji", p.emoji).put("id", p.id)
+            .put("imageUrl", p.imageUrl).put("description", p.description)
+            .put("stock", p.stock).put("discountPercent", p.discountPercent))
+    }
+    context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+        .edit().putString(wishlistKey(context), array.toString()).apply()
+}
+
 private val demoProducts = listOf(
     Product("Golden Heart Necklace", "Necklace", 450, "💛"),
     Product("Elegant Pearl Earrings", "Earrings", 320, "🤍"),
@@ -84,7 +120,7 @@ fun XovaApp() {
     val context = LocalContext.current
     var selectedCategory by remember { mutableStateOf("All") }
     var cart by remember { mutableStateOf(listOf<Product>()) }
-    var wishlist by remember { mutableStateOf(listOf<Product>()) }
+    var wishlist by remember { mutableStateOf(readWishlist(context)) }
     var route by remember { mutableStateOf("session_check") }
     var selectedTab by remember { mutableStateOf("Home") }
     var customerName by remember { mutableStateOf("") }
@@ -146,6 +182,7 @@ fun XovaApp() {
                 val session = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
                 customerName = session.getString("customer_name", "").orEmpty()
                 phone = session.getString("customer_phone", "").orEmpty()
+                wishlist = readWishlist(context)
                 route = "store"
                 selectedTab = "Home"
             } else {
@@ -228,6 +265,7 @@ fun XovaApp() {
                         val session = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
                         customerName = session.getString("customer_name", "").orEmpty()
                         phone = session.getString("customer_phone", "").orEmpty()
+                        wishlist = readWishlist(context)
                         route = if (checkoutAfterLogin) "checkout" else "store"
                         checkoutAfterLogin = false
                         selectedTab = "Home"
@@ -365,7 +403,11 @@ fun XovaApp() {
                                 products = storeProducts.ifEmpty { demoProducts },
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
-                                onWishlist = { product -> if (product !in wishlist) wishlist = wishlist + product },
+                                onWishlist = { product ->
+                                    val updated = if (wishlist.any { if (product.id.isNullOrBlank()) it == product else it.id == product.id }) wishlist else wishlist + product
+                                    wishlist = updated
+                                    writeWishlist(context, updated)
+                                },
                                 onCart = { selectedTab = "Cart" },
                                 onLogin = { selectedTab = "Account" },
                                 onAdmin = { },
@@ -415,7 +457,7 @@ fun XovaApp() {
                             "Wishlist" -> WishlistScreen(
                                 products = wishlist,
                                 onBack = { selectedTab = "Home" },
-                                onRemove = { product -> wishlist = wishlist - product },
+                                onRemove = { product -> wishlist = wishlist - product; writeWishlist(context, wishlist) },
                                 onAddToCart = { product -> cart = cart + product }
                             )
                             else -> AccountScreen(
