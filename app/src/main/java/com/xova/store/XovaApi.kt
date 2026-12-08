@@ -120,7 +120,7 @@ object XovaApi {
                                 stock = p.optInt("stock", 0),
                                 imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
                                 description = p.optString("description"),
-                                discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 95)
+                                discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 50)
                             )
                         }
                         main.post { callback(products, null) }
@@ -149,7 +149,7 @@ object XovaApi {
                                 price = p.optDouble("price", 0.0).toInt(), stock = p.optInt("stock", 0),
                                 imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
                                 description = p.optString("description"),
-                                discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 95)
+                                discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 50)
                             )
                         } }
                     }.getOrNull()
@@ -355,7 +355,7 @@ object XovaApi {
     }
 
     fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, discountPercent: Int = 0, callback: (Boolean, String) -> Unit) {
-        val payload = JSONObject().put("name", name.trim()).put("category", category.trim()).put("price", price).put("stock", stock).put("description", description.trim()).put("discount_percent", discountPercent.coerceIn(0, 95)).put("is_active", true)
+        val payload = JSONObject().put("name", name.trim()).put("category", category.trim()).put("price", price).put("stock", stock).put("description", description.trim()).put("discount_percent", discountPercent.coerceIn(0, 50)).put("is_active", true)
         if (imageUrl.isNotBlank()) payload.put("image_url", imageUrl.trim())
         val builder = if (id.isNullOrBlank()) request(context, "rest/v1/products").post(payload.toString().toRequestBody(jsonType))
             else request(context, "rest/v1/products?id=eq.$id").patch(payload.toString().toRequestBody(jsonType))
@@ -409,7 +409,7 @@ object XovaApi {
     }
 
     fun saveAdminDiscount(context: Context, productId: String, discountPercent: Int, callback: (Boolean, String) -> Unit) {
-        val payload = JSONObject().put("discount_percent", discountPercent.coerceIn(0, 95))
+        val payload = JSONObject().put("discount_percent", discountPercent.coerceIn(0, 50))
         val req = request(context, "rest/v1/products?id=eq.$productId").patch(payload.toString().toRequestBody(jsonType))
             .addHeader("Prefer", "return=minimal").build()
         client.newCall(req).enqueue(object : Callback {

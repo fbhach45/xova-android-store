@@ -3,7 +3,7 @@
 
 alter table public.products
   add column if not exists discount_percent integer not null default 0
-  check (discount_percent >= 0 and discount_percent <= 95);
+  check (discount_percent >= 0 and discount_percent <= 50);
 
 -- Persisted custom categories are stored in app_settings.product_categories as a JSON array.
 insert into public.app_settings(key, value, updated_at)

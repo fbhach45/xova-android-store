@@ -1423,8 +1423,8 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                     val p = price.toIntOrNull()
                     val s = stock.toIntOrNull()
                     val discount = discountPercent.toIntOrNull()
-                    if (name.isBlank() || category.isBlank() || p == null || p < 0 || s == null || s < 0 || discount == null || discount !in 0..95) {
-                        status = "Product name, category, price, stock ও 0–95% discount সঠিকভাবে দিন।"
+                    if (name.isBlank() || category.isBlank() || p == null || p < 0 || s == null || s < 0 || discount == null || discount !in 0..50) {
+                        status = "Product name, category, price, stock ও 0–50% discount সঠিকভাবে দিন।"
                     } else {
                         busy = true
                         XovaApi.saveAdminProduct(context, editingId, name, category, p, s, imageUrl, description, discount) { ok, result ->
@@ -1482,7 +1482,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(onClick = {
                                         val value = editValue.toIntOrNull()
-                                        if (value == null || value !in 0..95) status = "0 থেকে 95 এর মধ্যে Discount লিখুন।"
+                                        if (value == null || value !in 0..50) status = "0 থেকে 95 এর মধ্যে Discount লিখুন।"
                                         else {
                                             busy = true
                                             XovaApi.saveAdminDiscount(context, product.id, value) { ok, result ->
