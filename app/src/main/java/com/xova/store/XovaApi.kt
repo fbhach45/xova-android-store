@@ -14,6 +14,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
+data class XovaAppSettings(val logoUrl: String?, val bannerImageUrl: String?, val bannerTitle: String, val bannerSubtitle: String, val bannerBadge: String)
+
 data class XovaRemoteProduct(
     val id: String,
     val name: String,
@@ -35,6 +37,30 @@ object XovaApi {
         return Request.Builder().url("$BASE/$path")
             .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             .addHeader("Authorization", "Bearer ${token ?: BuildConfig.SUPABASE_PUBLISHABLE_KEY}")
+    }
+
+
+    fun loadAppSettings(context: Context, callback: (XovaAppSettings) -> Unit) {
+        val req = request(context, "rest/v1/app_settings?select=key,value").get().build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(XovaAppSettings(null, null, "Elegance in Every Detail.", "Discover your signature style with our premium collection.", "UP TO 50% OFF")) } }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val values = mutableMapOf<String, String>()
+                    if (it.isSuccessful) runCatching {
+                        val arr = JSONArray(it.body?.string().orEmpty())
+                        for (i in 0 until arr.length()) { val row = arr.getJSONObject(i); values[row.optString("key")] = row.optString("value") }
+                    }
+                    val settings = XovaAppSettings(
+                        values["app_logo_url"], values["home_banner_image_url"],
+                        values["home_banner_title"]?.takeIf { v -> v.isNotBlank() } ?: "Elegance in Every Detail.",
+                        values["home_banner_subtitle"]?.takeIf { v -> v.isNotBlank() } ?: "Discover your signature style with our premium collection.",
+                        values["home_banner_badge"]?.takeIf { v -> v.isNotBlank() } ?: "UP TO 50% OFF"
+                    )
+                    main.post { callback(settings) }
+                }
+            }
+        })
     }
 
     fun loadProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
