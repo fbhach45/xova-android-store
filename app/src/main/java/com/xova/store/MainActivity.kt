@@ -94,6 +94,7 @@ fun XovaApp() {
     val deliveryCharge = if (deliveryZone == "Inside Dhaka") 60 else 120
     var message by remember { mutableStateOf("") }
     var storeProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
+    var isStoreRefreshing by remember { mutableStateOf(false) }
     var appLogoUrl by remember { mutableStateOf<String?>(null) }
     var homeBannerImageUrl by remember { mutableStateOf<String?>(null) }
     var homeBannerImageUrls by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -115,7 +116,12 @@ fun XovaApp() {
     val catalogue = storeProducts.ifEmpty { demoProducts }
     val visibleProducts = if (selectedCategory == "All") catalogue
         else catalogue.filter { it.category == selectedCategory }
-    fun refreshStoreData() {
+    fun refreshStoreData(onComplete: (() -> Unit)? = null) {
+        var pendingLoads = 2
+        fun finishOneLoad() {
+            pendingLoads -= 1
+            if (pendingLoads == 0) onComplete?.invoke()
+        }
         XovaApi.loadAppSettings(context) { settings ->
             appLogoUrl = settings.logoUrl
             homeBannerImageUrl = settings.bannerImageUrl
@@ -124,11 +130,13 @@ fun XovaApp() {
             homeBannerSubtitle = settings.bannerSubtitle
             homeBannerBadge = settings.bannerBadge
             productCategories = settings.categories
+            finishOneLoad()
         }
         XovaApi.loadProducts(context) { loaded, _ ->
-            if (!loaded.isNullOrEmpty()) {
+            if (loaded != null) {
                 storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl, it.description, it.stock, it.discountPercent, it.collectionTags) }
             }
+            finishOneLoad()
         }
     }
     LaunchedEffect(Unit) { refreshStoreData() }
@@ -331,6 +339,8 @@ fun XovaApp() {
                                 bannerTitle = homeBannerTitle,
                                 bannerSubtitle = homeBannerSubtitle,
                                 bannerBadge = homeBannerBadge,
+                                isRefreshing = isStoreRefreshing,
+                                onRefresh = { isStoreRefreshing = true; refreshStoreData { isStoreRefreshing = false } },
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
                                 products = storeProducts.ifEmpty { demoProducts },
@@ -700,6 +710,8 @@ fun ShopScreen(
     bannerTitle: String,
     bannerSubtitle: String,
     bannerBadge: String,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
     selectedCategory: String, onCategory: (String) -> Unit,
     products: List<Product>, cartCount: Int, onAdd: (Product) -> Unit,
     onWishlist: (Product) -> Unit,
@@ -749,6 +761,13 @@ fun ShopScreen(
                 Column {
                     Text("XOVA", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                     Text("PREMIUM JEWELLERY", color = XovaMuted, fontSize = 10.sp, letterSpacing = 2.sp)
+                }
+            }
+            IconButton(onClick = onRefresh, enabled = !isRefreshing) {
+                if (isRefreshing) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = XovaGreen, strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh products", tint = XovaGreen)
                 }
             }
             IconButton(onClick = onCart) {
