@@ -81,6 +81,8 @@ fun XovaApp() {
     var customerName by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("") }
+    var deliveryZone by remember { mutableStateOf("Inside Dhaka") }
+    val deliveryCharge = if (deliveryZone == "Inside Dhaka") 60 else 120
     var message by remember { mutableStateOf("") }
     var storeProducts by remember { mutableStateOf<List<Product>>(emptyList()) }
     var appLogoUrl by remember { mutableStateOf<String?>(null) }
@@ -152,6 +154,8 @@ fun XovaApp() {
                     phone = phone, onPhone = { phone = it },
                     address = address, onAddress = { address = it },
                     total = cart.sumOf { it.price },
+                    deliveryZone = deliveryZone, onDeliveryZone = { deliveryZone = it },
+                    deliveryCharge = deliveryCharge,
                     onBack = { route = "store"; selectedTab = "Cart" },
                     onPlaceOrder = {
                         val ids = cart.groupingBy { it.id }.eachCount()
@@ -161,7 +165,7 @@ fun XovaApp() {
                             message = "No live products in cart. Please add products from XOVA Admin."
                         } else {
                             checkoutBusy = true
-                            XovaApi.placeCodOrder(context, customerName, phone, address, ids) { ok, result ->
+                            XovaApi.placeCodOrder(context, customerName, phone, address, ids, deliveryCharge) { ok, result ->
                                 checkoutBusy = false
                                 message = result
                                 if (ok) {
@@ -660,7 +664,9 @@ fun CartScreen(cart: List<Product>, onBack: () -> Unit, onRemove: (Product) -> U
 @Composable
 fun CheckoutScreen(
     name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit,
-    address: String, onAddress: (String) -> Unit, total: Int, onBack: () -> Unit,
+    address: String, onAddress: (String) -> Unit, total: Int,
+    deliveryZone: String, onDeliveryZone: (String) -> Unit, deliveryCharge: Int,
+    onBack: () -> Unit,
     onPlaceOrder: () -> Unit
 ) {
     Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -672,8 +678,32 @@ fun CheckoutScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
         )
         OutlinedTextField(address, onAddress, label = { Text("Full delivery address") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+        Text("Delivery area", color = XovaGreen, fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = deliveryZone == "Inside Dhaka", onClick = { onDeliveryZone("Inside Dhaka") })
+            Column(Modifier.weight(1f)) {
+                Text("Inside Dhaka", color = XovaText)
+                Text("Delivery charge ৳60", color = XovaMuted, fontSize = 12.sp)
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected = deliveryZone == "Outside Dhaka", onClick = { onDeliveryZone("Outside Dhaka") })
+            Column(Modifier.weight(1f)) {
+                Text("Outside Dhaka", color = XovaText)
+                Text("Delivery charge ৳120", color = XovaMuted, fontSize = 12.sp)
+            }
+        }
+        HorizontalDivider(color = XovaMuted.copy(alpha = 0.35f))
         Text("Payment: Cash on Delivery", color = XovaText)
-        Text("Order total: ৳$total", color = XovaGreen, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Products total", color = XovaMuted)
+            Text("৳$total", color = XovaText)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Delivery charge", color = XovaMuted)
+            Text("৳$deliveryCharge", color = XovaText)
+        }
+        Text("Grand total: ৳${total + deliveryCharge}", color = XovaGreen, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         Button(
             onClick = onPlaceOrder,
             enabled = name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
