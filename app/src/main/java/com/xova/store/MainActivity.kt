@@ -353,7 +353,7 @@ fun XovaApp() {
 @Composable
 fun WelcomeScreen(logoUrl: String?, onSignUp: () -> Unit, onLogin: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(XovaBlack).padding(26.dp),
+        Modifier.fillMaxSize().background(XovaBlack).verticalScroll(rememberScrollState()).padding(26.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -385,7 +385,7 @@ fun WishlistScreen(
     onRemove: (Product) -> Unit,
     onAddToCart: (Product) -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(18.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)) {
         TopBar("My Wishlist", onBack)
         if (products.isEmpty()) {
             Text("Your wishlist is empty.", color = XovaMuted, modifier = Modifier.padding(top = 24.dp))
@@ -432,7 +432,7 @@ fun AccountScreen(
     var profileMessage by remember { mutableStateOf("") }
 
     Column(
-        Modifier.fillMaxSize().padding(18.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("My Account", color = XovaText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
@@ -518,7 +518,7 @@ fun ShopScreen(
         it.name.contains(searchText, ignoreCase = true) &&
             (selectedCategory == "All" || it.category == selectedCategory)
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp)) {
         Row(
             Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -611,12 +611,11 @@ fun ShopScreen(
             Spacer(Modifier.weight(1f))
             Text("${filteredProducts.size} ITEMS", color = XovaMuted, fontSize = 10.sp)
         }
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(top = 10.dp, bottom = 14.dp)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            items(filteredProducts) { product ->
+            filteredProducts.forEach { product ->
                 Card(
                     colors = CardDefaults.cardColors(containerColor = XovaPanel),
                     shape = RoundedCornerShape(18.dp),
@@ -664,15 +663,14 @@ fun ShopScreen(
                     }
                 }
             }
-            item {
-                Text(
-                    "Developed by ASIF ARIYAN",
-                    color = XovaMuted,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    fontSize = 11.sp
-                )
             }
+            Text(
+                "Developed by ASIF ARIYAN",
+                color = XovaMuted,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                fontSize = 11.sp
+            )
         }
     }
 }
@@ -685,7 +683,7 @@ fun ProductDetailScreen(
     onBuyNow: () -> Unit
 ) {
     Column(
-        Modifier.fillMaxSize().padding(18.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         TopBar("Product Details", onBack)
@@ -767,7 +765,7 @@ fun CheckoutScreen(
     onBack: () -> Unit,
     onPlaceOrder: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TopBar("Checkout", onBack)
         Text("Customer information", color = XovaGreen, fontWeight = FontWeight.Bold)
         OutlinedTextField(name, onName, label = { Text("Your name") }, modifier = Modifier.fillMaxWidth())
@@ -829,7 +827,7 @@ fun LoginScreen(
     var busy by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().padding(18.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         TopBar("XOVA Account", onBack)
@@ -973,7 +971,7 @@ fun AdminLoginScreen(
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         TopBar("XOVA Admin Login", onBack)
         Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = XovaPanel), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
