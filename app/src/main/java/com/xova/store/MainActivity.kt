@@ -768,7 +768,7 @@ fun ShopScreen(
                 if (isRefreshing) {
                     CircularProgressIndicator(modifier = Modifier.size(20.dp), color = XovaGreen, strokeWidth = 2.dp)
                 } else {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh products", tint = XovaGreen)
+                    Text("↻", color = XovaGreen, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                 }
             }
             IconButton(onClick = onCart) {
