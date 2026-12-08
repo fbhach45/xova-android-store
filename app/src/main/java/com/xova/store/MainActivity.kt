@@ -190,6 +190,11 @@ fun XovaApp() {
                         when (selectedTab) {
                             "Home" -> ShopScreen(
                                 categories = categories,
+                                logoUrl = appLogoUrl,
+                                bannerImageUrl = homeBannerImageUrl,
+                                bannerTitle = homeBannerTitle,
+                                bannerSubtitle = homeBannerSubtitle,
+                                bannerBadge = homeBannerBadge,
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
                                 products = storeProducts.ifEmpty { demoProducts },
@@ -202,6 +207,11 @@ fun XovaApp() {
                             )
                             "Categories" -> ShopScreen(
                                 categories = categories,
+                                logoUrl = appLogoUrl,
+                                bannerImageUrl = homeBannerImageUrl,
+                                bannerTitle = homeBannerTitle,
+                                bannerSubtitle = homeBannerSubtitle,
+                                bannerBadge = homeBannerBadge,
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
                                 products = visibleProducts,
@@ -433,9 +443,15 @@ fun ShopScreen(
             Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(Modifier.weight(1f)) {
-                Text("XOVA", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("PREMIUM JEWELLERY", color = XovaMuted, fontSize = 10.sp, letterSpacing = 2.sp)
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                if (!logoUrl.isNullOrBlank()) {
+                    AsyncImage(model = logoUrl, contentDescription = "XOVA Logo", modifier = Modifier.size(48.dp), contentScale = ContentScale.Fit)
+                    Spacer(Modifier.width(10.dp))
+                }
+                Column {
+                    Text("XOVA", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                    Text("PREMIUM JEWELLERY", color = XovaMuted, fontSize = 10.sp, letterSpacing = 2.sp)
+                }
             }
             IconButton(onClick = onCart) {
                 BadgedBox(badge = { if (cartCount > 0) Badge { Text(cartCount.toString()) } }) {
@@ -465,15 +481,19 @@ fun ShopScreen(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF173322))
         ) {
             Column(Modifier.fillMaxWidth().padding(18.dp)) {
+                if (!bannerImageUrl.isNullOrBlank()) {
+                    AsyncImage(model = bannerImageUrl, contentDescription = "XOVA Home Banner", modifier = Modifier.fillMaxWidth().height(132.dp), contentScale = ContentScale.Crop)
+                    Spacer(Modifier.height(12.dp))
+                }
                 Text("XOVA EXCLUSIVE", color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Spacer(Modifier.height(7.dp))
-                Text("Elegance in\nEvery Detail.", color = XovaText, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black)
+                Text(bannerTitle, color = XovaText, fontSize = 27.sp, lineHeight = 31.sp, fontWeight = FontWeight.Black)
                 Spacer(Modifier.height(6.dp))
-                Text("Discover your signature style with our premium collection.", color = Color(0xFFC5D8CB), fontSize = 12.sp)
+                Text(bannerSubtitle, color = Color(0xFFC5D8CB), fontSize = 12.sp)
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = XovaGreen, shape = RoundedCornerShape(50)) {
-                        Text("UP TO 50% OFF", color = XovaBlack, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        Text(bannerBadge, color = XovaBlack, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), fontSize = 11.sp, fontWeight = FontWeight.Black)
                     }
                     Spacer(Modifier.weight(1f))
                     Text("NEW COLLECTION  →", color = XovaGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
