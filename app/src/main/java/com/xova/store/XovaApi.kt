@@ -131,6 +131,33 @@ object XovaApi {
         })
     }
 
+    fun updateMyProfile(context: Context, fullName: String, callback: (Boolean, String) -> Unit) {
+        val userId = context.getSharedPreferences("xova_session", Context.MODE_PRIVATE)
+            .getString("user_id", null)
+        if (userId.isNullOrBlank()) {
+            callback(false, "Please login again.")
+            return
+        }
+        val payload = JSONObject().put("full_name", fullName.trim())
+        val req = request(context, "rest/v1/profiles?id=eq.$userId")
+            .patch(payload.toString().toRequestBody(jsonType))
+            .addHeader("Prefer", "return=minimal")
+            .build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                main.post { callback(false, "Profile could not be updated. Check your internet connection.") }
+            }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val ok = it.isSuccessful
+                    main.post {
+                        callback(ok, if (ok) "Profile updated successfully." else "Profile update failed (HTTP ${it.code}).")
+                    }
+                }
+            }
+        })
+    }
+
     fun loadMyOrders(context: Context, callback: (List<String>?, String?) -> Unit) {
         val userId = context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("user_id", null)
         if (userId.isNullOrBlank()) {
