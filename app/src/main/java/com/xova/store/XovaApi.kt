@@ -403,7 +403,7 @@ object XovaApi {
             callback(null, "Please login to view your order history.")
             return
         }
-        val req = request(context, "rest/v1/orders?select=id,total,status,created_at&user_id=eq.$userId&order=created_at.desc")
+        val req = request(context, "rest/v1/orders?select=id,total,status,created_at,delivery_charge,order_items(product_name,quantity,line_total)&user_id=eq.$userId&order=created_at.desc")
             .get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) {
@@ -424,7 +424,16 @@ object XovaApi {
                             val shortId = id.take(8).uppercase()
                             val total = o.optDouble("total", 0.0).toInt()
                             val status = o.optString("status", "Pending")
-                            "Order #$shortId • ৳$total • $status"
+                            val delivery = o.optInt("delivery_charge", 0)
+                            val itemSummary = o.optJSONArray("order_items")?.let { itemArray ->
+                                (0 until itemArray.length()).map { index ->
+                                    itemArray.getJSONObject(index).let { item ->
+                                        "${item.optString("product_name")} × ${item.optInt("quantity")}"
+                                    }
+                                }.joinToString(", ")
+                            }.orEmpty()
+                            "Order #$shortId • ৳$total (Delivery ৳$delivery) • $status" +
+                                if (itemSummary.isNotBlank()) "\n$itemSummary" else ""
                         }
                     }.getOrElse {
                         main.post { callback(null, "Order history data could not be read.") }
