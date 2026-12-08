@@ -682,7 +682,6 @@ fun ShopScreen(
             )
         }
     }
-}
 
 @Composable
 fun ProductDetailScreen(
