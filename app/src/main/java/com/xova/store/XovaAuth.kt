@@ -63,6 +63,53 @@ object XovaAuth {
         sendAuthRequest(context, "token?grant_type=password", body, callback, phone)
     }
 
+    // Restore the persisted Supabase session when the app is opened again.
+    // Refreshing rotates the refresh token and prevents repeated manual login.
+    fun restoreSession(context: Context, callback: (Boolean) -> Unit) {
+        val prefs = context.getSharedPreferences("xova_session", Context.MODE_PRIVATE)
+        val refreshToken = prefs.getString("refresh_token", null)
+        if (refreshToken.isNullOrBlank()) {
+            mainHandler.post { callback(false) }
+            return
+        }
+        val payload = JSONObject().put("refresh_token", refreshToken)
+        val request = Request.Builder()
+            .url("${BuildConfig.SUPABASE_URL}/auth/v1/token?grant_type=refresh_token")
+            .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
+            .addHeader("Content-Type", "application/json")
+            .post(payload.toString().toRequestBody(jsonType))
+            .build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                mainHandler.post { callback(false) }
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val result = runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull()
+                    val accessToken = result?.optString("access_token").orEmpty()
+                    val nextRefreshToken = result?.optString("refresh_token").orEmpty()
+                    if (it.isSuccessful && accessToken.isNotBlank() && nextRefreshToken.isNotBlank()) {
+                        val user = result.optJSONObject("user")
+                        val metadata = user?.optJSONObject("user_metadata")
+                        val editor = prefs.edit()
+                            .putString("access_token", accessToken)
+                            .putString("refresh_token", nextRefreshToken)
+                        user?.optString("id")?.takeIf { id -> id.isNotBlank() && id != "null" }?.let { id -> editor.putString("user_id", id) }
+                        metadata?.optString("full_name")?.takeIf { name -> name.isNotBlank() && name != "null" }?.let { name -> editor.putString("customer_name", name) }
+                        metadata?.optString("phone")?.takeIf { phone -> phone.isNotBlank() && phone != "null" }?.let { phone -> editor.putString("customer_phone", phone) }
+                        editor.apply()
+                        mainHandler.post { callback(true) }
+                    } else {
+                        // An expired/revoked refresh token must not leave a broken login state.
+                        prefs.edit().clear().apply()
+                        mainHandler.post { callback(false) }
+                    }
+                }
+            }
+        })
+    }
+
     private fun sendAuthRequest(
         context: Context,
         endpoint: String,
