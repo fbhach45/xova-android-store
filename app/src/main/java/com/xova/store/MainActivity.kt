@@ -41,6 +41,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -185,6 +186,7 @@ fun XovaApp() {
             when (route) {
                 "welcome" -> WelcomeScreen(
                     logoUrl = appLogoUrl,
+                    heroImageUrl = homeBannerImageUrls.firstOrNull() ?: homeBannerImageUrl,
                     onSignUp = { route = "auth_signup" },
                     onLogin = { route = "auth_login" }
                 )
@@ -192,6 +194,7 @@ fun XovaApp() {
                     context = context,
                     initialSignUp = route == "auth_signup",
                     logoUrl = appLogoUrl,
+                    heroImageUrl = homeBannerImageUrls.firstOrNull() ?: homeBannerImageUrl,
                     onBack = { route = "welcome" },
                     onAdminLogin = { route = "admin_login" },
                     onAuthSuccess = {
@@ -423,30 +426,148 @@ fun XovaApp() {
 }
 
 @Composable
-fun WelcomeScreen(logoUrl: String?, onSignUp: () -> Unit, onLogin: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(XovaBlack).verticalScroll(rememberScrollState()).padding(26.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Spacer(Modifier.weight(1f))
-        if (!logoUrl.isNullOrBlank()) {
-            AsyncImage(model = logoUrl, contentDescription = "XOVA Logo", modifier = Modifier.size(104.dp), contentScale = ContentScale.Fit)
+@Composable
+fun WelcomeScreen(logoUrl: String?, heroImageUrl: String?, onSignUp: () -> Unit, onLogin: () -> Unit) {
+    val hero = heroImageUrl?.takeIf { it.isNotBlank() }
+        ?: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?w=1400"
+    Box(Modifier.fillMaxSize().background(XovaBlack)) {
+        AsyncImage(model = hero, contentDescription = "XOVA jewellery campaign", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colorStops = arrayOf(
+            0.0f to Color(0x66000000), 0.38f to Color(0x55000000), 0.68f to Color(0xCC090D0B), 1.0f to XovaBlack
+        ))))
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (!logoUrl.isNullOrBlank()) {
+                        AsyncImage(model = logoUrl, contentDescription = "XOVA Logo", modifier = Modifier.size(44.dp), contentScale = ContentScale.Fit)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Column {
+                        Text("XOVA", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                        Text("JEWELLERY", color = Color.White.copy(alpha = 0.82f), fontSize = 9.sp, letterSpacing = 3.sp)
+                    }
+                }
+                TextButton(onClick = onLogin) { Text("LOGIN", color = Color.White, fontWeight = FontWeight.Bold) }
+                Button(onClick = onSignUp, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = XovaGreen, contentColor = XovaBlack)) {
+                    Text("SIGN UP", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(bottom = 18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("THE ART OF", color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 4.sp)
+                Text("TIMELESS\nELEGANCE.", color = Color.White, fontSize = 42.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black)
+                Text("Discover jewellery that makes every moment unforgettable.", color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.width(38.dp).height(3.dp).background(XovaGreen, RoundedCornerShape(4.dp)))
+                    Spacer(Modifier.width(8.dp))
+                    Text("PREMIUM COLLECTION  •  XOVA", color = XovaGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                }
+                Button(onClick = onSignUp, modifier = Modifier.fillMaxWidth().height(54.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = XovaGreen, contentColor = XovaBlack),
+                    shape = RoundedCornerShape(16.dp)) {
+                    Text("EXPLORE & CREATE ACCOUNT", fontWeight = FontWeight.Black)
+                }
+                Text("Developed by ASIF ARIYAN", color = Color.White.copy(alpha = 0.62f), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+            }
         }
-        Text("XOVA", color = XovaGreen, fontSize = 54.sp, fontWeight = FontWeight.Black)
-        Text("JEWELLERY", color = XovaText, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
-        Spacer(Modifier.height(28.dp))
-        Text("WELCOME TO XOVA", color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Black)
-        Text("Premium Jewellery Shopping", color = XovaMuted, fontSize = 14.sp)
-        Spacer(Modifier.height(38.dp))
-        Button(onClick = onSignUp, modifier = Modifier.fillMaxWidth()) {
-            Text("CREATE ACCOUNT")
+    }
+}
+
+@Composable
+fun LoginScreen(
+    context: android.content.Context,
+    initialSignUp: Boolean,
+    logoUrl: String?,
+    heroImageUrl: String?,
+    onBack: () -> Unit,
+    onAdminLogin: () -> Unit,
+    onAuthSuccess: () -> Unit
+) {
+    var isSignUp by remember { mutableStateOf(initialSignUp) }
+    var fullName by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val hero = heroImageUrl?.takeIf { it.isNotBlank() }
+        ?: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?w=1400"
+
+    Box(Modifier.fillMaxSize().background(XovaBlack)) {
+        AsyncImage(model = hero, contentDescription = "XOVA jewellery campaign",
+            modifier = Modifier.fillMaxWidth().height(430.dp).align(Alignment.TopCenter), contentScale = ContentScale.Crop)
+        Box(Modifier.fillMaxWidth().height(490.dp).align(Alignment.TopCenter).background(
+            Brush.verticalGradient(colors = listOf(Color(0x44000000), Color(0x99090D0B), XovaBlack))
+        ))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = XovaGreen) }
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (!logoUrl.isNullOrBlank()) {
+                        AsyncImage(model = logoUrl, contentDescription = "XOVA Logo", modifier = Modifier.size(36.dp), contentScale = ContentScale.Fit)
+                        Spacer(Modifier.width(7.dp))
+                    }
+                    Text("XOVA JEWELLERY", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                }
+                TextButton(onClick = { isSignUp = false; status = "" }) { Text("LOGIN", color = if (!isSignUp) XovaGreen else Color.White) }
+                TextButton(onClick = { isSignUp = true; status = "" }) { Text("SIGN UP", color = if (isSignUp) XovaGreen else Color.White) }
+            }
+            Spacer(Modifier.height(116.dp))
+            Text("YOUR STYLE. YOUR\nSTATEMENT.", color = Color.White, fontSize = 31.sp, lineHeight = 35.sp, fontWeight = FontWeight.Black)
+            Text("Discover your signature jewellery.", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+            Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xF20D1711))) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(if (isSignUp) "CREATE YOUR ACCOUNT" else "WELCOME BACK", color = XovaGreen, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                    Text(if (isSignUp) "Join XOVA and discover your style." else "Login to continue shopping.", color = XovaMuted, fontSize = 12.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = !isSignUp, onClick = { isSignUp = false; status = "" }, label = { Text("Login") })
+                        FilterChip(selected = isSignUp, onClick = { isSignUp = true; status = "" }, label = { Text("Sign Up") })
+                    }
+                    if (isSignUp) OutlinedTextField(fullName, { fullName = it }, label = { Text("Customer Name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(phone, { phone = it }, label = { Text("Mobile Number (01XXXXXXXXX)") }, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true)
+                    OutlinedTextField(password, { password = it }, label = { Text("Password") }, modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    if (isSignUp) OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirm Password") },
+                        modifier = Modifier.fillMaxWidth(), visualTransformation = PasswordVisualTransformation(), singleLine = true)
+                    Button(onClick = {
+                        if (phone.isBlank() || password.length < 6 || (isSignUp && (fullName.isBlank() || password != confirmPassword))) {
+                            status = when {
+                                isSignUp && fullName.isBlank() -> "Please enter your name."
+                                phone.isBlank() -> "Please enter your mobile number."
+                                password.length < 6 -> "Password must be at least 6 characters."
+                                else -> "Passwords do not match."
+                            }
+                        } else {
+                            busy = true
+                            status = "Connecting securely to XOVA..."
+                            if (isSignUp) {
+                                XovaAuth.signUp(context, fullName.trim(), phone, password) { ok, result ->
+                                    busy = false; status = result
+                                    if (ok) isSignUp = false
+                                }
+                            } else {
+                                XovaAuth.signIn(context, phone, password) { ok, result ->
+                                    busy = false; status = result
+                                    if (ok) onAuthSuccess()
+                                }
+                            }
+                        }
+                    }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = XovaGreen, contentColor = XovaBlack)) {
+                        Text(when { busy -> "Please wait..."; isSignUp -> "CREATE XOVA ACCOUNT"; else -> "LOGIN TO XOVA" }, fontWeight = FontWeight.Black)
+                    }
+                    if (status.isNotBlank()) Text(status, color = if (status.contains("successful", true) || status.contains("submitted", true)) XovaGreen else XovaMuted)
+                    OutlinedButton(onClick = onAdminLogin, modifier = Modifier.fillMaxWidth()) {
+                        Text("ADMIN LOGIN", color = XovaGreen, fontWeight = FontWeight.Bold)
+                    }
+                    Text("Mobile number and password login. No SMS or OTP needed.", color = XovaMuted, fontSize = 11.sp)
+                    Text("Developed by ASIF ARIYAN", color = XovaMuted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                }
+            }
         }
-        OutlinedButton(onClick = onLogin, modifier = Modifier.fillMaxWidth()) {
-            Text("LOGIN", color = XovaGreen)
-        }
-        Spacer(Modifier.weight(1f))
-        Text("Developed by ASIF ARIYAN", color = XovaMuted, fontSize = 12.sp)
     }
 }
 
