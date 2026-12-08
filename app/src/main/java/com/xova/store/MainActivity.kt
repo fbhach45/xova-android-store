@@ -143,7 +143,7 @@ fun XovaApp() {
                     onBack = { route = "auth_login" },
                     onAdminSuccess = { route = "admin" }
                 )
-                "admin" -> AdminScreen(onBack = { route = "store"; selectedTab = "Home" })
+                "admin" -> AdminScreen(context = context, onBack = { route = "store"; selectedTab = "Home" })
                 "checkout" -> CheckoutScreen(
                     name = customerName, onName = { customerName = it },
                     phone = phone, onPhone = { phone = it },
@@ -880,13 +880,161 @@ fun AdminLoginScreen(
 }
 
 @Composable
-fun AdminScreen(onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
+    var section by remember { mutableStateOf("Products") }
+    var products by remember { mutableStateOf<List<XovaRemoteProduct>>(emptyList()) }
+    var orders by remember { mutableStateOf<List<XovaAdminOrder>>(emptyList()) }
+    var customers by remember { mutableStateOf<List<XovaAdminCustomer>>(emptyList()) }
+    var name by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Necklace") }
+    var price by remember { mutableStateOf("") }
+    var stock by remember { mutableStateOf("0") }
+    var imageUrl by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var editingId by remember { mutableStateOf<String?>(null) }
+    var bannerTitle by remember { mutableStateOf("Elegance in Every Detail.") }
+    var bannerSubtitle by remember { mutableStateOf("Discover your signature style with our premium collection.") }
+    var bannerBadge by remember { mutableStateOf("UP TO 50% OFF") }
+    var bannerImage by remember { mutableStateOf("") }
+    var logoImage by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("Loading admin data...") }
+    var busy by remember { mutableStateOf(false) }
+
+    fun reload() {
+        XovaApi.loadProducts(context) { rows, error ->
+            products = rows.orEmpty()
+            if (error != null) status = error else status = "Products loaded."
+        }
+        XovaApi.loadAdminOrders(context) { rows, error ->
+            orders = rows.orEmpty()
+            if (error != null) status = error
+        }
+        XovaApi.loadAdminCustomers(context) { rows, error ->
+            customers = rows.orEmpty()
+            if (error != null) status = error
+        }
+        XovaApi.loadAppSettings(context) { settings ->
+            bannerTitle = settings.bannerTitle
+            bannerSubtitle = settings.bannerSubtitle
+            bannerBadge = settings.bannerBadge
+            bannerImage = settings.bannerImageUrl.orEmpty()
+            logoImage = settings.logoUrl.orEmpty()
+        }
+    }
+    LaunchedEffect(Unit) { reload() }
+
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TopBar("Admin Dashboard", onBack)
-        Text("XOVA ADMIN", color = XovaGreen, fontSize = 24.sp, fontWeight = FontWeight.Black)
-        Text("Products: ${demoProducts.size}", color = XovaText)
-        Text("Orders: 0", color = XovaText)
-        Text("This is a demo dashboard. Product editing and order management need a connected database.", color = XovaMuted)
+        Text("XOVA ADMIN CONTROL", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Products", "Orders", "Customers", "Branding").forEach { tab ->
+                FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
+            }
+        }
+        Text("Products: ${products.size}   Orders: ${orders.size}   Customers: ${customers.size}", color = XovaMuted, fontSize = 12.sp)
+        when (section) {
+            "Products" -> {
+                OutlinedTextField(name, { name = it }, label = { Text("Product name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Necklace", "Bracelet", "Earrings", "Ring").forEach { cat ->
+                        FilterChip(selected = category == cat, onClick = { category = cat }, label = { Text(cat) })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(price, { price = it }, label = { Text("Price ৳") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(stock, { stock = it }, label = { Text("Stock") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+                OutlinedTextField(imageUrl, { imageUrl = it }, label = { Text("Product photo URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                Button(onClick = {
+                    val p = price.toIntOrNull()
+                    val s = stock.toIntOrNull()
+                    if (name.isBlank() || p == null || p < 0 || s == null || s < 0) {
+                        status = "Product name, valid price and stock দিন।"
+                    } else {
+                        busy = true
+                        XovaApi.saveAdminProduct(context, editingId, name, category, p, s, imageUrl, description) { ok, result ->
+                            busy = false; status = result
+                            if (ok) {
+                                name = ""; price = ""; stock = "0"; imageUrl = ""; description = ""; editingId = null
+                                reload()
+                            }
+                        }
+                    }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (busy) "Saving..." else if (editingId == null) "ADD PRODUCT" else "UPDATE PRODUCT")
+                }
+                if (editingId != null) TextButton(onClick = { editingId = null; name = ""; price = ""; stock = "0"; imageUrl = ""; description = "" }) { Text("Cancel edit") }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                    items(products, key = { it.id }) { p ->
+                        Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                            Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AsyncImage(model = p.imageUrl, contentDescription = p.name, modifier = Modifier.size(54.dp), contentScale = ContentScale.Crop)
+                                Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+                                    Text(p.name, color = XovaText, fontWeight = FontWeight.Bold)
+                                    Text("${p.category} · ৳${p.price} · Stock ${p.stock}", color = XovaMuted, fontSize = 12.sp)
+                                }
+                                TextButton(onClick = {
+                                    editingId = p.id; name = p.name; category = p.category
+                                    price = p.price.toString(); stock = p.stock.toString()
+                                    imageUrl = p.imageUrl.orEmpty(); description = ""
+                                }) { Text("Edit") }
+                                TextButton(onClick = {
+                                    XovaApi.deleteAdminProduct(context, p.id) { ok, result -> status = result; if (ok) reload() }
+                                }) { Text("Delete", color = Color(0xFFFF7777)) }
+                            }
+                        }
+                    }
+                }
+            }
+            "Orders" -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(orders, key = { it.id }) { order ->
+                    Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text("Order #${order.id.take(8).uppercase()} · ৳${order.total}", color = XovaGreen, fontWeight = FontWeight.Bold)
+                            Text("${order.customerName} · ${order.phone}", color = XovaText)
+                            Text(order.address, color = XovaMuted, fontSize = 12.sp)
+                            Text("Status: ${order.status}", color = XovaMuted)
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("Confirmed", "Processing", "Shipped", "Delivered", "Cancelled").forEach { next ->
+                                    TextButton(onClick = {
+                                        XovaApi.updateAdminOrderStatus(context, order.id, next) { ok, result ->
+                                            status = result
+                                            if (ok) reload()
+                                        }
+                                    }) { Text(next, fontSize = 10.sp) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            "Customers" -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(customers, key = { it.id }) { c ->
+                    Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Text(c.name.ifBlank { "XOVA Customer" }, color = XovaText, fontWeight = FontWeight.Bold)
+                            Text(c.phone, color = XovaMuted)
+                        }
+                    }
+                }
+            }
+            "Branding" -> {
+                OutlinedTextField(logoImage, { logoImage = it }, label = { Text("App logo image URL") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(bannerTitle, { bannerTitle = it }, label = { Text("Home banner title") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(bannerSubtitle, { bannerSubtitle = it }, label = { Text("Home banner subtitle") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(bannerBadge, { bannerBadge = it }, label = { Text("Offer badge") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(bannerImage, { bannerImage = it }, label = { Text("Home banner image URL") }, modifier = Modifier.fillMaxWidth())
+                Button(onClick = {
+                    busy = true
+                    XovaApi.saveBranding(context, logoImage, bannerTitle, bannerSubtitle, bannerBadge, bannerImage) { ok, result ->
+                        busy = false; status = result
+                    }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth()) { Text("SAVE BRANDING") }
+            }
+        }
+        Text(status, color = XovaMuted, fontSize = 12.sp)
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
     }
 }
 
