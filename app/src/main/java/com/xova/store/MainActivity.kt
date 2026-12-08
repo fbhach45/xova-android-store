@@ -16,6 +16,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -1087,7 +1088,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
     }
     LaunchedEffect(Unit) { reload() }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp).then(if (section == "Products" || section == "Branding") Modifier.verticalScroll(rememberScrollState()) else Modifier), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TopBar("Admin Dashboard", onBack)
         Text("XOVA ADMIN CONTROL", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1220,8 +1221,8 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                     Text(if (busy) "Saving..." else if (editingId == null) "ADD PRODUCT" else "UPDATE PRODUCT")
                 }
                 if (editingId != null) TextButton(onClick = { editingId = null; name = ""; price = ""; stock = "0"; imageUrl = ""; description = "" }) { Text("Cancel edit") }
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                    items(products, key = { it.id }) { p ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    products.forEach { p ->
                         Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
                             Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AsyncImage(model = p.imageUrl, contentDescription = p.name, modifier = Modifier.size(54.dp), contentScale = ContentScale.Crop)
