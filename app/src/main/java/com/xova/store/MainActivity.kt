@@ -1020,6 +1020,9 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                 }.getOrDefault(false) }
                 val revenueOrders = orders.filter { it.status != "Cancelled" && it.status != "Returned" }
                 val revenue = revenueOrders.sumOf { it.total }
+                val todaySales = todayOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }
+                val monthSales = monthOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }
+                val deliveredOrders = orders.count { it.status == "Delivered" }
                 val deliveredRevenue = orders.filter { it.status == "Delivered" }.sumOf { it.total }
                 val pending = orders.count { it.status == "Pending" }
                 LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1038,14 +1041,14 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                                 Column(Modifier.padding(13.dp)) {
                                     Text("TODAY ORDERS", color = XovaMuted, fontSize = 10.sp)
                                     Text(todayOrders.size.toString(), color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                    Text("৳${todayOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
+                                    Text("৳$todaySales", color = XovaText)
                                 }
                             }
                             Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
                                 Column(Modifier.padding(13.dp)) {
                                     Text("THIS MONTH", color = XovaMuted, fontSize = 10.sp)
                                     Text(monthOrders.size.toString(), color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                    Text("৳${monthOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
+                                    Text("৳$monthSales", color = XovaText)
                                 }
                             }
                         }
@@ -1073,7 +1076,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                                 Text("Products: ${products.size}", color = XovaText)
                                 Text("Registered customers: ${customers.size}", color = XovaText)
                                 Text("Total orders: ${orders.size}", color = XovaText)
-                                Text("Delivered orders: ${orders.count { it.status == "Delivered" }}", color = XovaText)
+                                Text("Delivered orders: $deliveredOrders", color = XovaText)
                                 Text("Stock remaining: ${products.sumOf { it.stock }} items", color = XovaText)
                             }
                         }
