@@ -438,7 +438,6 @@ fun XovaApp() {
 }
 
 @Composable
-@Composable
 fun WelcomeScreen(logoUrl: String?, heroImageUrl: String?, onSignUp: () -> Unit, onLogin: () -> Unit) {
     val hero = heroImageUrl?.takeIf { it.isNotBlank() }
         ?: "https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?w=1400"
