@@ -94,6 +94,7 @@ fun XovaApp() {
     var homeBannerSubtitle by remember { mutableStateOf("Discover your signature style with our premium collection.") }
     var homeBannerBadge by remember { mutableStateOf("UP TO 50% OFF") }
     var checkoutBusy by remember { mutableStateOf(false) }
+    var checkoutStatus by remember { mutableStateOf("") }
     var adminTapCount by remember { mutableIntStateOf(0) }
     var orderHistory by remember { mutableStateOf<List<String>>(emptyList()) }
     var orderHistoryMessage by remember { mutableStateOf("") }
@@ -191,17 +192,25 @@ fun XovaApp() {
                     total = cart.sumOf { it.price },
                     deliveryZone = deliveryZone, onDeliveryZone = { deliveryZone = it },
                     deliveryCharge = deliveryCharge,
+                    submitting = checkoutBusy,
+                    status = checkoutStatus,
                     onBack = { route = "store"; selectedTab = "Cart" },
                     onPlaceOrder = {
                         val ids = cart.groupingBy { it.id }.eachCount()
                             .filterKeys { !it.isNullOrBlank() }
                             .mapKeys { it.key!! }
-                        if (ids.isEmpty()) {
-                            message = "No live products in cart. Please add products from XOVA Admin."
+                        if (customerName.isBlank() || phone.isBlank() || address.isBlank()) {
+                            checkoutStatus = "নাম, মোবাইল নম্বর ও সম্পূর্ণ ঠিকানা দিন।"
+                        } else if (ids.isEmpty()) {
+                            checkoutStatus = "এই Cart-এর পণ্যগুলো এখনো Supabase-এ যোগ করা হয়নি। Admin থেকে পণ্য যোগ করে আবার চেষ্টা করুন।"
+                        } else if (checkoutBusy) {
+                            // Prevent duplicate submissions while the order request is running.
                         } else {
                             checkoutBusy = true
+                            checkoutStatus = "অর্ডার জমা হচ্ছে... একটু অপেক্ষা করুন।"
                             XovaApi.placeCodOrder(context, customerName, phone, address, ids, deliveryCharge) { ok, result ->
                                 checkoutBusy = false
+                                checkoutStatus = result
                                 message = result
                                 if (ok) {
                                     cart = emptyList()
@@ -762,6 +771,7 @@ fun CheckoutScreen(
     name: String, onName: (String) -> Unit, phone: String, onPhone: (String) -> Unit,
     address: String, onAddress: (String) -> Unit, total: Int,
     deliveryZone: String, onDeliveryZone: (String) -> Unit, deliveryCharge: Int,
+    submitting: Boolean, status: String,
     onBack: () -> Unit,
     onPlaceOrder: () -> Unit
 ) {
@@ -802,10 +812,13 @@ fun CheckoutScreen(
         Text("Grand total: ৳${total + deliveryCharge}", color = XovaGreen, fontWeight = FontWeight.Bold, fontSize = 20.sp)
         Button(
             onClick = onPlaceOrder,
-            enabled = name.isNotBlank() && phone.isNotBlank() && address.isNotBlank(),
+            enabled = name.isNotBlank() && phone.isNotBlank() && address.isNotBlank() && !submitting,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("Place COD Order") }
-        Text("Cash on Delivery. Your order is saved to XOVA after the database migration is applied.", color = XovaMuted, fontSize = 12.sp)
+        ) { Text(if (submitting) "Please wait..." else "Place COD Order") }
+        if (status.isNotBlank()) {
+            Text(status, color = if (submitting || status.contains("success", true) || status.contains("সফল", true)) XovaGreen else Color(0xFFFFB4AB), fontSize = 13.sp)
+        }
+        Text("Cash on Delivery. অর্ডার জমা হলে Confirmation দেখানো হবে।", color = XovaMuted, fontSize = 12.sp)
     }
 }
 
