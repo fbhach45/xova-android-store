@@ -29,6 +29,8 @@ data class XovaRemoteProduct(
 )
 
 
+data class XovaAdminOrderItem(val name: String, val unitPrice: Int, val quantity: Int, val lineTotal: Int)
+
 data class XovaAdminOrder(
     val id: String,
     val customerName: String,
@@ -37,7 +39,8 @@ data class XovaAdminOrder(
     val total: Int,
     val status: String,
     val deliveryCharge: Int = 0,
-    val createdAt: String = ""
+    val createdAt: String = "",
+    val items: List<XovaAdminOrderItem> = emptyList()
 )
 data class XovaAdminCustomer(val id: String, val name: String, val phone: String)
 
@@ -80,7 +83,7 @@ object XovaApi {
     }
 
     fun loadProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
-        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url&is_active=eq.true&order=created_at.desc")
+        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url,description&is_active=eq.true&order=created_at.desc")
             .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             .addHeader("Authorization", "Bearer " + (context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("access_token", BuildConfig.SUPABASE_PUBLISHABLE_KEY) ?: BuildConfig.SUPABASE_PUBLISHABLE_KEY))
             .get().build()
@@ -105,7 +108,8 @@ object XovaApi {
                                 category = p.optString("category", "Jewellery"),
                                 price = p.optDouble("price", 0.0).toInt(),
                                 stock = p.optInt("stock", 0),
-                                imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" }
+                                imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
+                                description = p.optString("description")
                             )
                         }
                         main.post { callback(products, null) }
@@ -245,7 +249,7 @@ object XovaApi {
 
 
     fun loadAdminOrders(context: Context, callback: (List<XovaAdminOrder>?, String?) -> Unit) {
-        val req = request(context, "rest/v1/orders?select=id,customer_name,phone,address,total,status,delivery_charge,created_at&order=created_at.desc&limit=1000").get().build()
+        val req = request(context, "rest/v1/orders?select=id,customer_name,phone,address,total,status,delivery_charge,created_at,order_items(product_name,unit_price,quantity,line_total)&order=created_at.desc&limit=1000").get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Orders could not be loaded.") } }
             override fun onResponse(call: Call, response: Response) {
@@ -263,7 +267,19 @@ object XovaApi {
                                 total = o.optDouble("total").toInt(),
                                 status = o.optString("status", "Pending"),
                                 deliveryCharge = o.optInt("delivery_charge", 0),
-                                createdAt = o.optString("created_at")
+                                createdAt = o.optString("created_at"),
+                                items = o.optJSONArray("order_items")?.let { itemArray ->
+                                    (0 until itemArray.length()).map { index ->
+                                        itemArray.getJSONObject(index).let { item ->
+                                            XovaAdminOrderItem(
+                                                name = item.optString("product_name"),
+                                                unitPrice = item.optDouble("unit_price").toInt(),
+                                                quantity = item.optInt("quantity"),
+                                                lineTotal = item.optDouble("line_total").toInt()
+                                            )
+                                        }
+                                    }
+                                }.orEmpty()
                             )
                         } }
                     }.getOrNull()
