@@ -422,7 +422,16 @@ fun ShopScreen(
                             Modifier.size(82.dp).background(Color(0xFF22362A), RoundedCornerShape(16.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (!product.imageUrl.isNullOrBlank()) {\n                                AsyncImage(model = product.imageUrl, contentDescription = product.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)\n                            } else { Text(product.emoji, fontSize = 39.sp) }
+                            if (!product.imageUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = product.imageUrl,
+                                    contentDescription = product.name,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Text(product.emoji, fontSize = 39.sp)
+                            }
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
