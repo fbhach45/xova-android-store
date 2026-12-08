@@ -107,6 +107,32 @@ object XovaApi {
         })
     }
 
+    fun loadAdminProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
+        val req = request(context, "rest/v1/products?select=id,name,category,price,stock,image_url,description&order=created_at.desc").get().build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Admin products could not be loaded.") } }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val body = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) { main.post { callback(null, "Admin product loading failed (HTTP ${it.code}).") }; return }
+                    val rows = runCatching {
+                        val arr = JSONArray(body)
+                        (0 until arr.length()).map { i -> arr.getJSONObject(i).let { p ->
+                            XovaRemoteProduct(
+                                id = p.getString("id"), name = p.optString("name"),
+                                category = p.optString("category", "Jewellery"),
+                                price = p.optDouble("price", 0.0).toInt(), stock = p.optInt("stock", 0),
+                                imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
+                                description = p.optString("description")
+                            )
+                        } }
+                    }.getOrNull()
+                    main.post { callback(rows, if (rows == null) "Admin product data could not be read." else null) }
+                }
+            }
+        })
+    }
+
     fun isAdmin(context: Context, callback: (Boolean, String?) -> Unit) {
         val userId = context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("user_id", null)
         if (userId.isNullOrBlank()) {
