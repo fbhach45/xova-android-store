@@ -934,7 +934,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
     }
 
     fun reload() {
-        XovaApi.loadProducts(context) { rows, error ->
+        XovaApi.loadAdminProducts(context) { rows, error ->
             products = rows.orEmpty()
             if (error != null) status = error else status = "Products loaded."
         }
@@ -1023,7 +1023,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                                 TextButton(onClick = {
                                     editingId = p.id; name = p.name; category = p.category
                                     price = p.price.toString(); stock = p.stock.toString()
-                                    imageUrl = p.imageUrl.orEmpty(); description = ""
+                                    imageUrl = p.imageUrl.orEmpty(); description = p.description
                                 }) { Text("Edit") }
                                 TextButton(onClick = {
                                     XovaApi.deleteAdminProduct(context, p.id) { ok, result -> status = result; if (ok) reload() }
