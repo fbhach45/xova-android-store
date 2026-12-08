@@ -779,6 +779,58 @@ fun ShopScreen(
     }
 }
 
+
+@Composable
+fun ProductDetailScreen(
+    product: Product,
+    onBack: () -> Unit,
+    onAddToCart: () -> Unit,
+    onBuyNow: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        TopBar("Product Details", onBack)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = XovaPanel)
+        ) {
+            if (!product.imageUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = product.imageUrl,
+                    contentDescription = product.name,
+                    modifier = Modifier.fillMaxWidth().height(280.dp),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF22362A)),
+                    contentAlignment = Alignment.Center
+                ) { Text(product.emoji, fontSize = 76.sp) }
+            }
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(product.category.uppercase(), color = XovaGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text(product.name, color = XovaText, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("৳${product.price}", color = XovaGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(if (product.id.isNullOrBlank()) "Demo preview — Admin থেকে real product যোগ করতে হবে" else if (product.stock > 0) "In stock: ${product.stock}" else "Out of stock", color = if (product.id.isNullOrBlank()) XovaMuted else if (product.stock > 0) XovaMuted else Color(0xFFFF7777))
+                Text(product.description.ifBlank { "Premium XOVA jewellery. Cash on Delivery available across Bangladesh." }, color = XovaText)
+                if (product.id.isNullOrBlank()) Text("এটি শুধু Demo Preview। অর্ডার করতে Admin Dashboard → Products থেকে আসল পণ্য যোগ করুন।", color = Color(0xFFFFC56B), fontSize = 12.sp)
+            }
+        }
+        Button(onClick = onAddToCart, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text("ADD TO CART")
+        }
+        OutlinedButton(onClick = onBuyNow, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
+            Text("BUY NOW", color = XovaGreen)
+        }
+        Text("Cash on Delivery · Inside Dhaka ৳60 · Outside Dhaka ৳120", color = XovaMuted, fontSize = 12.sp)
+        Spacer(Modifier.weight(1f))
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally), fontSize = 11.sp)
+    }
+}
+
 @Composable
 fun CartScreen(cart: List<Product>, onBack: () -> Unit, onRemove: (Product) -> Unit, onCheckout: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(18.dp)) {
