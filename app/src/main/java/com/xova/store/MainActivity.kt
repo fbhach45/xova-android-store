@@ -111,7 +111,13 @@ fun XovaApp() {
                     context = context,
                     initialSignUp = route == "auth_signup",
                     onBack = { route = "welcome" },
-                    onAuthSuccess = { route = "store"; selectedTab = "Home" }
+                    onAuthSuccess = {
+                        val session = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+                        customerName = session.getString("customer_name", "").orEmpty()
+                        phone = session.getString("customer_phone", "").orEmpty()
+                        route = "store"
+                        selectedTab = "Home"
+                    }
                 )
                 "checkout" -> CheckoutScreen(
                     name = customerName, onName = { customerName = it },
@@ -210,7 +216,15 @@ fun XovaApp() {
                                 cart = cart,
                                 onBack = { selectedTab = "Home" },
                                 onRemove = { product -> cart = cart - product },
-                                onCheckout = { route = "checkout" }
+                                onCheckout = {
+                                    val token = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+                                        .getString("access_token", null)
+                                    if (token.isNullOrBlank()) {
+                                        route = "auth_login"
+                                    } else {
+                                        route = "checkout"
+                                    }
+                                }
                             )
                             "Wishlist" -> WishlistScreen(
                                 products = wishlist,
