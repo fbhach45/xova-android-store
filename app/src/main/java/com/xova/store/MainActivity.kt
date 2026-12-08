@@ -1688,29 +1688,39 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                     Text("এখানে প্রতিটি পণ্যের Discount পরিবর্তন বা 0 দিলে Offer থেকে সরাতে পারবে। নতুন Offer Product যোগ করতে Products tab-এ গিয়ে Discount দিয়ে Product upload করো।", color = XovaMuted, fontSize = 12.sp)
                     if (discountedProducts.isEmpty()) Text("এখনো কোনো Offer Product নেই। Products tab থেকে Discount দিয়ে পণ্য যোগ করো।", color = XovaMuted)
                     discountedProducts.forEach { product ->
-                        var editValue by remember(product.id, product.discountPercent) { mutableStateOf(offerEdits[product.id] ?: product.discountPercent.toString()) }
+                        var editValue by remember(product.id, product.discountPercent) { mutableStateOf(product.discountPercent.toString()) }
+                        var editingOffer by remember(product.id) { mutableStateOf(false) }
                         Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
                             Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     AsyncImage(model = product.imageUrl, contentDescription = product.name, modifier = Modifier.size(62.dp), contentScale = ContentScale.Crop)
                                     Column(Modifier.weight(1f).padding(start = 10.dp)) {
                                         Text(product.name, color = XovaText, fontWeight = FontWeight.Bold)
-                                        Text("৳${product.price} → ৳${(product.price * (100 - product.discountPercent) + 50) / 100}", color = XovaGreen)
+                                        Text("মূল্য: ৳${product.price}  |  অফার মূল্য: ৳${(product.price * (100 - product.discountPercent) + 50) / 100}", color = XovaGreen)
+                                        Text("বর্তমান ছাড়: ${product.discountPercent}%", color = XovaMuted, fontSize = 12.sp)
                                     }
                                 }
-                                OutlinedTextField(editValue, { editValue = it }, label = { Text("Discount percent (0–95)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                if (editingOffer) {
+                                    OutlinedTextField(editValue, { editValue = it.filter(Char::isDigit).take(2) }, label = { Text("Discount percent (0–50)") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(onClick = {
-                                        val value = editValue.toIntOrNull()
-                                        if (value == null || value !in 0..50) status = "0 থেকে 95 এর মধ্যে Discount লিখুন।"
-                                        else {
-                                            busy = true
-                                            XovaApi.saveAdminDiscount(context, product.id, value) { ok, result ->
-                                                busy = false; status = result
-                                                if (ok) reload()
+                                    if (!editingOffer) {
+                                        Button(onClick = { editValue = product.discountPercent.toString(); editingOffer = true }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("EDIT OFFER") }
+                                    } else {
+                                        Button(onClick = {
+                                            val value = editValue.toIntOrNull()
+                                            if (value == null || value !in 0..50) status = "০ থেকে ৫০ এর মধ্যে Discount লিখুন।"
+                                            else {
+                                                busy = true
+                                                XovaApi.saveAdminDiscount(context, product.id, value) { ok, result ->
+                                                    busy = false
+                                                    status = result
+                                                    if (ok) { editingOffer = false; reload() }
+                                                }
                                             }
-                                        }
-                                    }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("SAVE OFFER") }
+                                        }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("SAVE CHANGES") }
+                                        OutlinedButton(onClick = { editingOffer = false; editValue = product.discountPercent.toString() }, enabled = !busy, modifier = Modifier.weight(1f)) { Text("CANCEL") }
+                                    }
                                     OutlinedButton(onClick = {
                                         busy = true
                                         XovaApi.saveAdminDiscount(context, product.id, 0) { ok, result -> busy = false; status = result; if (ok) reload() }
