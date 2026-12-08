@@ -29,7 +29,16 @@ data class XovaRemoteProduct(
 )
 
 
-data class XovaAdminOrder(val id: String, val customerName: String, val phone: String, val address: String, val total: Int, val status: String)
+data class XovaAdminOrder(
+    val id: String,
+    val customerName: String,
+    val phone: String,
+    val address: String,
+    val total: Int,
+    val status: String,
+    val deliveryCharge: Int = 0,
+    val createdAt: String = ""
+)
 data class XovaAdminCustomer(val id: String, val name: String, val phone: String)
 
 object XovaApi {
@@ -221,7 +230,7 @@ object XovaApi {
 
 
     fun loadAdminOrders(context: Context, callback: (List<XovaAdminOrder>?, String?) -> Unit) {
-        val req = request(context, "rest/v1/orders?select=id,customer_name,phone,address,total,status&order=created_at.desc").get().build()
+        val req = request(context, "rest/v1/orders?select=id,customer_name,phone,address,total,status,delivery_charge,created_at&order=created_at.desc&limit=1000").get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Orders could not be loaded.") } }
             override fun onResponse(call: Call, response: Response) {
@@ -231,7 +240,16 @@ object XovaApi {
                     val rows = runCatching {
                         val arr = JSONArray(body)
                         (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o ->
-                            XovaAdminOrder(o.optString("id"), o.optString("customer_name"), o.optString("phone"), o.optString("address"), o.optDouble("total").toInt(), o.optString("status", "Pending"))
+                            XovaAdminOrder(
+                                id = o.optString("id"),
+                                customerName = o.optString("customer_name"),
+                                phone = o.optString("phone"),
+                                address = o.optString("address"),
+                                total = o.optDouble("total").toInt(),
+                                status = o.optString("status", "Pending"),
+                                deliveryCharge = o.optInt("delivery_charge", 0),
+                                createdAt = o.optString("created_at")
+                            )
                         } }
                     }.getOrNull()
                     main.post { callback(rows, if (rows == null) "Order data could not be read." else null) }
@@ -241,7 +259,7 @@ object XovaApi {
     }
 
     fun loadAdminCustomers(context: Context, callback: (List<XovaAdminCustomer>?, String?) -> Unit) {
-        val req = request(context, "rest/v1/profiles?select=id,full_name,phone&order=created_at.desc").get().build()
+        val req = request(context, "rest/v1/profiles?select=id,full_name,phone&role=eq.customer&order=created_at.desc&limit=1000").get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Customers could not be loaded.") } }
             override fun onResponse(call: Call, response: Response) {
