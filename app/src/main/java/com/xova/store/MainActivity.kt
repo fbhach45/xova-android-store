@@ -3,6 +3,7 @@ package com.xova.store
 import android.os.Bundle
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -120,6 +121,43 @@ fun XovaApp() {
         }
     }
     LaunchedEffect(Unit) { refreshStoreData() }
+
+    BackHandler(enabled = route != "welcome") {
+        when (route) {
+            "auth_signup" -> route = "welcome"
+            "auth_login" -> {
+                if (checkoutAfterLogin) {
+                    checkoutAfterLogin = false
+                    route = "store"
+                    selectedTab = "Cart"
+                } else route = "welcome"
+            }
+            "admin_login" -> route = "auth_login"
+            "admin" -> {
+                refreshStoreData()
+                route = "store"
+                selectedTab = "Home"
+            }
+            "product_detail" -> {
+                route = "store"
+                selectedTab = "Home"
+            }
+            "checkout" -> {
+                route = "store"
+                selectedTab = "Cart"
+            }
+            "confirmation" -> {
+                message = ""
+                route = "store"
+                selectedTab = "Home"
+            }
+            "store" -> {
+                if (selectedTab != "Home") selectedTab = "Home"
+                else route = "welcome"
+            }
+            else -> route = "welcome"
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
