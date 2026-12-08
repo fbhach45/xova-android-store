@@ -35,7 +35,7 @@ $('logout').onclick=async()=>{await supabase.auth.signOut();location.reload()};
 async function refresh(){
  const [{data:ps,error:pe},{data:os,error:oe},{data:cs,count:cc,error:ce}]=await Promise.all([
   supabase.from('products').select('*').order('created_at',{ascending:false}),
-  supabase.from('orders').select('*').order('created_at',{ascending:false}).limit(1000),
+  supabase.from('orders').select('*,order_items(product_name,unit_price,quantity,line_total)').order('created_at',{ascending:false}).limit(1000),
   supabase.from('profiles').select('id,full_name,phone,created_at',{count:'exact'}).eq('role','customer').order('created_at',{ascending:false})
  ]);
  if(pe||oe||ce){status((pe||oe||ce).message);return}
@@ -57,7 +57,7 @@ async function refresh(){
  $('pendingCount').textContent=os.filter(o=>o.status==='Pending').length;
  $('products').innerHTML=ps.map(p=>`<div class="row"><img src="${p.image_url||''}" alt=""><div style="flex:1"><b>${esc(p.name)}</b><br><small>${esc(p.category)} · ৳${p.price} · Stock ${p.stock}</small></div><button class="secondary" data-edit="${p.id}" style="width:auto">Edit</button><button class="danger" data-del="${p.id}" style="width:auto">Delete</button></div>`).join('')||'<p class="muted">No products yet.</p>';
  $('customers').innerHTML=(cs||[]).map(c=>'<div class="row"><div><b>'+esc(c.full_name||'Customer')+'</b><br><small>'+esc(c.phone||'No phone')+'</small></div></div>').join('')||'<p class="muted">No customers yet.</p>';
- $('orders').innerHTML=os.map(o=>`<div class="row"><div style="flex:1"><b>${esc(o.customer_name)}</b><br><small>${esc(o.phone)} · ${money(o.total)} · Delivery ${money(o.delivery_charge||0)} · ${new Date(o.created_at).toLocaleString()}</small><br><small>${esc(o.address)}</small></div><select data-status="${o.id}" style="max-width:160px">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled','Returned'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')||'<p class="muted">No orders yet.</p>';
+ $('orders').innerHTML=os.map(o=>`<div class="row"><div style="flex:1"><b>${esc(o.customer_name)}</b><br><small>${esc(o.phone)} · ${money(o.total)} · Delivery ${money(o.delivery_charge||0)} · ${new Date(o.created_at).toLocaleString()}</small><br><small>${esc(o.address)}</small><br><small>${(o.order_items||[]).map(i=>esc(i.product_name)+' × '+i.quantity+' — '+money(i.line_total)).join('<br>')}</small></div><select data-status="${o.id}" style="max-width:160px">${['Pending','Confirmed','Processing','Shipped','Delivered','Cancelled','Returned'].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join('')}</select></div>`).join('')||'<p class="muted">No orders yet.</p>';
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editProduct(ps.find(p=>p.id===b.dataset.edit)));
  document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteProduct(b.dataset.del));
  document.querySelectorAll('[data-status]').forEach(sel=>sel.onchange=()=>updateStatus(sel.dataset.status,sel.value));
