@@ -244,6 +244,16 @@ fun XovaApp() {
                                         orderHistoryMessage = error ?: if (rows.isNullOrEmpty()) "You have not placed any orders yet." else ""
                                     }
                                 },
+                                onSaveName = { newName, done ->
+                                    XovaApi.updateMyProfile(context, newName) { ok, result ->
+                                        if (ok) {
+                                            customerName = newName.trim()
+                                            context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+                                                .edit().putString("customer_name", newName.trim()).apply()
+                                        }
+                                        done(ok, result)
+                                    }
+                                },
                                 onLogout = {
                                     context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE).edit().clear().apply()
                                     customerName = ""
@@ -330,8 +340,14 @@ fun AccountScreen(
     orders: List<String>,
     ordersMessage: String,
     onOrders: () -> Unit,
+    onSaveName: (String, (Boolean, String) -> Unit) -> Unit,
     onLogout: () -> Unit
 ) {
+    var showEditDialog by remember { mutableStateOf(false) }
+    var editedName by remember(customerName) { mutableStateOf(customerName) }
+    var savingProfile by remember { mutableStateOf(false) }
+    var profileMessage by remember { mutableStateOf("") }
+
     Column(
         Modifier.fillMaxSize().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -339,6 +355,15 @@ fun AccountScreen(
         Text("My Account", color = XovaText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Text(if (customerName.isBlank()) "Welcome to XOVA" else customerName, color = XovaGreen, fontSize = 20.sp)
         if (phone.isNotBlank()) Text(phone, color = XovaMuted)
+        OutlinedButton(
+            onClick = {
+                editedName = customerName
+                profileMessage = ""
+                showEditDialog = true
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Edit Profile") }
+        if (profileMessage.isNotBlank()) Text(profileMessage, color = XovaGreen)
         OutlinedButton(onClick = onOrders, modifier = Modifier.fillMaxWidth()) { Text("Refresh My Orders") }
         if (ordersMessage.isNotBlank()) Text(ordersMessage, color = XovaMuted)
         orders.forEach { order ->
@@ -349,6 +374,45 @@ fun AccountScreen(
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth()) { Text("Logout") }
         Spacer(Modifier.weight(1f))
         Text("Developed by ASIF ARIYAN", color = XovaMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+
+    if (showEditDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!savingProfile) showEditDialog = false },
+            title = { Text("Edit Profile", color = XovaText) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editedName,
+                        onValueChange = { editedName = it },
+                        label = { Text("Customer Name") },
+                        singleLine = true,
+                        enabled = !savingProfile
+                    )
+                    Text("Mobile number cannot be changed here because it is used for login.", color = XovaMuted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !savingProfile && editedName.isNotBlank(),
+                    onClick = {
+                        savingProfile = true
+                        onSaveName(editedName.trim()) { ok, result ->
+                            savingProfile = false
+                            profileMessage = result
+                            if (ok) showEditDialog = false
+                        }
+                    }
+                ) { Text(if (savingProfile) "Saving..." else "Save Changes", color = XovaGreen) }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !savingProfile,
+                    onClick = { showEditDialog = false }
+                ) { Text("Cancel", color = XovaMuted) }
+            },
+            containerColor = XovaPanel
+        )
     }
 }
 
