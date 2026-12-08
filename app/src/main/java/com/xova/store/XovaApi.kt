@@ -25,6 +25,10 @@ data class XovaRemoteProduct(
     val imageUrl: String?
 )
 
+
+data class XovaAdminOrder(val id: String, val customerName: String, val phone: String, val address: String, val total: Int, val status: String)
+data class XovaAdminCustomer(val id: String, val name: String, val phone: String)
+
 object XovaApi {
     private val client = OkHttpClient()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
@@ -181,6 +185,91 @@ object XovaApi {
                     }
                 }
             }
+        })
+    }
+
+
+    fun loadAdminOrders(context: Context, callback: (List<XovaAdminOrder>?, String?) -> Unit) {
+        val req = request(context, "rest/v1/orders?select=id,customer_name,phone,address,total,status&order=created_at.desc").get().build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Orders could not be loaded.") } }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val body = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) { main.post { callback(null, "Order loading failed (HTTP ${it.code}).") }; return }
+                    val rows = runCatching {
+                        val arr = JSONArray(body)
+                        (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o ->
+                            XovaAdminOrder(o.optString("id"), o.optString("customer_name"), o.optString("phone"), o.optString("address"), o.optDouble("total").toInt(), o.optString("status", "Pending"))
+                        } }
+                    }.getOrNull()
+                    main.post { callback(rows, if (rows == null) "Order data could not be read." else null) }
+                }
+            }
+        })
+    }
+
+    fun loadAdminCustomers(context: Context, callback: (List<XovaAdminCustomer>?, String?) -> Unit) {
+        val req = request(context, "rest/v1/profiles?select=id,full_name,phone&order=created_at.desc").get().build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Customers could not be loaded.") } }
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    val body = it.body?.string().orEmpty()
+                    if (!it.isSuccessful) { main.post { callback(null, "Customer loading failed (HTTP ${it.code}).") }; return }
+                    val rows = runCatching {
+                        val arr = JSONArray(body)
+                        (0 until arr.length()).map { i -> arr.getJSONObject(i).let { o -> XovaAdminCustomer(o.optString("id"), o.optString("full_name"), o.optString("phone")) } }
+                    }.getOrNull()
+                    main.post { callback(rows, if (rows == null) "Customer data could not be read." else null) }
+                }
+            }
+        })
+    }
+
+    fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, callback: (Boolean, String) -> Unit) {
+        val payload = JSONObject().put("name", name.trim()).put("category", category).put("price", price).put("stock", stock)
+            .put("description", description.trim()).put("is_active", true)
+        if (imageUrl.isNotBlank()) payload.put("image_url", imageUrl.trim())
+        val builder = if (id.isNullOrBlank()) request(context, "rest/v1/products")
+            .post(payload.toString().toRequestBody(jsonType))
+        else request(context, "rest/v1/products?id=eq.$id")
+            .patch(payload.toString().toRequestBody(jsonType))
+        val req = builder.addHeader("Prefer", "return=minimal").build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Product save failed. Check internet.") } }
+            override fun onResponse(call: Call, response: Response) { response.use { val ok = it.isSuccessful; main.post { callback(ok, if (ok) "Product saved successfully." else "Product save failed (HTTP ${it.code}). Check admin permissions/RLS.") } } }
+        })
+    }
+
+    fun deleteAdminProduct(context: Context, id: String, callback: (Boolean, String) -> Unit) {
+        val req = request(context, "rest/v1/products?id=eq.$id").delete().addHeader("Prefer", "return=minimal").build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Product delete failed.") } }
+            override fun onResponse(call: Call, response: Response) { response.use { val ok = it.isSuccessful; main.post { callback(ok, if (ok) "Product deleted." else "Delete failed (HTTP ${it.code}).") } } }
+        })
+    }
+
+    fun updateAdminOrderStatus(context: Context, id: String, status: String, callback: (Boolean, String) -> Unit) {
+        val payload = JSONObject().put("status", status)
+        val req = request(context, "rest/v1/orders?id=eq.$id").patch(payload.toString().toRequestBody(jsonType))
+            .addHeader("Prefer", "return=minimal").build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Order update failed.") } }
+            override fun onResponse(call: Call, response: Response) { response.use { val ok = it.isSuccessful; main.post { callback(ok, if (ok) "Order status updated." else "Order update failed (HTTP ${it.code}).") } } }
+        })
+    }
+
+    fun saveBranding(context: Context, logo: String, title: String, subtitle: String, badge: String, banner: String, callback: (Boolean, String) -> Unit) {
+        val rows = JSONArray()
+        fun add(key: String, value: String) { rows.put(JSONObject().put("key", key).put("value", value).put("updated_at", java.time.Instant.now().toString())) }
+        add("app_logo_url", logo); add("home_banner_title", title); add("home_banner_subtitle", subtitle)
+        add("home_banner_badge", badge); add("home_banner_image_url", banner)
+        val req = request(context, "rest/v1/app_settings?on_conflict=key").post(rows.toString().toRequestBody(jsonType))
+            .addHeader("Prefer", "resolution=merge-duplicates,return=minimal").build()
+        client.newCall(req).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) { main.post { callback(false, "Branding could not be saved.") } }
+            override fun onResponse(call: Call, response: Response) { response.use { val ok = it.isSuccessful; main.post { callback(ok, if (ok) "Branding saved. Refresh the app." else "Branding save failed (HTTP ${it.code}).") } } }
         })
     }
 
