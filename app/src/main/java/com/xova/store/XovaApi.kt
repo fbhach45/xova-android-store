@@ -45,7 +45,13 @@ data class XovaAdminOrder(
 data class XovaAdminCustomer(val id: String, val name: String, val phone: String)
 
 object XovaApi {
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .writeTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
+        .build()
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val main = Handler(Looper.getMainLooper())
     private const val BASE = "https://lgncfjgqvztwzuytwsic.supabase.co"
@@ -85,7 +91,7 @@ object XovaApi {
     }
 
     fun loadProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
-        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url,description&is_active=eq.true&order=created_at.desc")
+        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url,description&is_active=eq.true&order=created_at.desc&limit=100")
             .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             .addHeader("Authorization", "Bearer " + (context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("access_token", BuildConfig.SUPABASE_PUBLISHABLE_KEY) ?: BuildConfig.SUPABASE_PUBLISHABLE_KEY))
             .get().build()
