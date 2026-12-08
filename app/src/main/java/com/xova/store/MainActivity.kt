@@ -683,7 +683,7 @@ fun LoginScreen(
             Text(status, color = if (status.contains("successful", true) || status.contains("submitted", true)) XovaGreen else XovaMuted)
         }
         Text(
-            "Use your mobile number and password. Phone verification may be required if enabled in Supabase.",
+            "Sign up and login with your mobile number and password. No SMS or OTP is needed.",
             color = XovaMuted,
             fontSize = 12.sp
         )
