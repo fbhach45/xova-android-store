@@ -1,6 +1,15 @@
--- XOVA migration 007: explicit Storage API privileges and admin-only writes.
--- Run after migrations 001-006. RLS remains enabled; these grants do not make
--- product images writable by customers because the policies below require admin role.
+-- XOVA migration 007: complete authenticated API and Storage grants.
+-- Safe to run after 001-006. Repeating GRANTs is harmless.
+-- RLS policies remain enabled and continue to restrict writes to admins.
+
+grant select, update on table public.profiles to authenticated;
+grant select on table public.products to anon, authenticated;
+grant insert, update, delete on table public.products to authenticated;
+grant select, insert, update on table public.orders to authenticated;
+grant select, insert on table public.order_items to authenticated;
+grant select on table public.app_settings to anon, authenticated;
+grant insert, update, delete on table public.app_settings to authenticated;
+grant execute on function public.is_xova_admin() to authenticated;
 
 grant usage on schema storage to authenticated;
 grant select, insert, update, delete on table storage.objects to authenticated;
