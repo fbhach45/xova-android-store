@@ -14,6 +14,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,12 +129,14 @@ fun XovaApp() {
         Surface(modifier = Modifier.fillMaxSize(), color = XovaBlack) {
             when (route) {
                 "welcome" -> WelcomeScreen(
+                    logoUrl = appLogoUrl,
                     onSignUp = { route = "auth_signup" },
                     onLogin = { route = "auth_login" }
                 )
                 "auth_signup", "auth_login" -> LoginScreen(
                     context = context,
                     initialSignUp = route == "auth_signup",
+                    logoUrl = appLogoUrl,
                     onBack = { route = "welcome" },
                     onAdminLogin = { route = "admin_login" },
                     onAuthSuccess = {
@@ -313,13 +317,16 @@ fun XovaApp() {
 }
 
 @Composable
-fun WelcomeScreen(onSignUp: () -> Unit, onLogin: () -> Unit) {
+fun WelcomeScreen(logoUrl: String?, onSignUp: () -> Unit, onLogin: () -> Unit) {
     Column(
         Modifier.fillMaxSize().background(XovaBlack).padding(26.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.weight(1f))
+        if (!logoUrl.isNullOrBlank()) {
+            AsyncImage(model = logoUrl, contentDescription = "XOVA Logo", modifier = Modifier.size(104.dp), contentScale = ContentScale.Fit)
+        }
         Text("XOVA", color = XovaGreen, fontSize = 54.sp, fontWeight = FontWeight.Black)
         Text("JEWELLERY", color = XovaText, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
         Spacer(Modifier.height(28.dp))
@@ -717,6 +724,7 @@ fun CheckoutScreen(
 fun LoginScreen(
     context: android.content.Context,
     initialSignUp: Boolean,
+    logoUrl: String?,
     onBack: () -> Unit,
     onAdminLogin: () -> Unit,
     onAuthSuccess: () -> Unit
@@ -747,6 +755,9 @@ fun LoginScreen(
             colors = CardDefaults.cardColors(containerColor = Color(0xFF173322))
         ) {
             Column(Modifier.fillMaxWidth().padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (!logoUrl.isNullOrBlank()) {
+                    AsyncImage(model = logoUrl, contentDescription = "XOVA Logo", modifier = Modifier.size(58.dp), contentScale = ContentScale.Fit)
+                }
                 AsyncImage(
                     model = "https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=900",
                     contentDescription = "XOVA jewellery shopping",
@@ -914,7 +925,7 @@ fun AdminLoginScreen(
 
 @Composable
 fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
-    var section by remember { mutableStateOf("Products") }
+    var section by remember { mutableStateOf("Overview") }
     var products by remember { mutableStateOf<List<XovaRemoteProduct>>(emptyList()) }
     var orders by remember { mutableStateOf<List<XovaAdminOrder>>(emptyList()) }
     var customers by remember { mutableStateOf<List<XovaAdminCustomer>>(emptyList()) }
@@ -989,13 +1000,87 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         TopBar("Admin Dashboard", onBack)
         Text("XOVA ADMIN CONTROL", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Black)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Products", "Orders", "Customers", "Branding").forEach { tab ->
-                FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Overview", "Products", "Orders", "Customers", "Branding").forEach { tab ->
+                    FilterChip(selected = section == tab, onClick = { section = tab }, label = { Text(tab) })
+                }
             }
+            TextButton(onClick = { reload() }) { Text("Refresh", color = XovaGreen) }
         }
-        Text("Products: ${products.size}   Orders: ${orders.size}   Customers: ${customers.size}", color = XovaMuted, fontSize = 12.sp)
+        Text("Products: \${products.size}   Orders: \${orders.size}   Customers: \${customers.size}", color = XovaMuted, fontSize = 12.sp)
         when (section) {
+            "Overview" -> {
+                val zone = java.time.ZoneId.of("Asia/Dhaka")
+                val today = java.time.LocalDate.now(zone)
+                val todayOrders = orders.filter { runCatching { java.time.Instant.parse(it.createdAt).atZone(zone).toLocalDate() == today }.getOrDefault(false) }
+                val monthOrders = orders.filter { runCatching {
+                    val d = java.time.Instant.parse(it.createdAt).atZone(zone).toLocalDate()
+                    d.monthValue == today.monthValue && d.year == today.year
+                }.getOrDefault(false) }
+                val revenueOrders = orders.filter { it.status != "Cancelled" && it.status != "Returned" }
+                val revenue = revenueOrders.sumOf { it.total }
+                val deliveredRevenue = orders.filter { it.status == "Delivered" }.sumOf { it.total }
+                val pending = orders.count { it.status == "Pending" }
+                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = XovaPanel), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(16.dp)) {
+                                Text("TOTAL SALES VALUE", color = XovaMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text("৳\${revenue}", color = XovaGreen, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                                Text("Cancelled ও Returned order বাদে", color = XovaMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                                Column(Modifier.padding(13.dp)) {
+                                    Text("TODAY ORDERS", color = XovaMuted, fontSize = 10.sp)
+                                    Text(todayOrders.size.toString(), color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                    Text("৳\${todayOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
+                                }
+                            }
+                            Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                                Column(Modifier.padding(13.dp)) {
+                                    Text("THIS MONTH", color = XovaMuted, fontSize = 10.sp)
+                                    Text(monthOrders.size.toString(), color = XovaGreen, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                    Text("৳\${monthOrders.filter { it.status != "Cancelled" && it.status != "Returned" }.sumOf { it.total }}", color = XovaText)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                                Column(Modifier.padding(13.dp)) {
+                                    Text("DELIVERED SALES", color = XovaMuted, fontSize = 10.sp)
+                                    Text("৳\${deliveredRevenue}", color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Card(modifier = Modifier.weight(1f), colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                                Column(Modifier.padding(13.dp)) {
+                                    Text("PENDING ORDERS", color = XovaMuted, fontSize = 10.sp)
+                                    Text(pending.toString(), color = XovaGreen, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Card(colors = CardDefaults.cardColors(containerColor = XovaPanel), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("STORE SUMMARY", color = XovaGreen, fontWeight = FontWeight.Bold)
+                                Text("Products: \${products.size}", color = XovaText)
+                                Text("Registered customers: \${customers.size}", color = XovaText)
+                                Text("Total orders: \${orders.size}", color = XovaText)
+                                Text("Delivered orders: \${orders.count { it.status == "Delivered" }}", color = XovaText)
+                                Text("Stock remaining: \${products.sumOf { it.stock }} items", color = XovaText)
+                            }
+                        }
+                    }
+                    item { Text("নতুন হিসাব দেখতে Refresh চাপো।", color = XovaMuted, fontSize = 12.sp) }
+                }
+            }
             "Products" -> {
                 OutlinedTextField(name, { name = it }, label = { Text("Product name") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1070,9 +1155,10 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit) {
                             Text("Order #${order.id.take(8).uppercase()} · ৳${order.total}", color = XovaGreen, fontWeight = FontWeight.Bold)
                             Text("${order.customerName} · ${order.phone}", color = XovaText)
                             Text(order.address, color = XovaMuted, fontSize = 12.sp)
+                            Text("Delivery charge: ৳${order.deliveryCharge}", color = XovaMuted, fontSize = 12.sp)
                             Text("Status: ${order.status}", color = XovaMuted)
-                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                listOf("Confirmed", "Processing", "Shipped", "Delivered", "Cancelled").forEach { next ->
+                            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                listOf("Confirmed", "Processing", "Shipped", "Delivered", "Cancelled", "Returned").forEach { next ->
                                     TextButton(onClick = {
                                         XovaApi.updateAdminOrderStatus(context, order.id, next) { ok, result ->
                                             status = result
