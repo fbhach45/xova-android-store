@@ -20,11 +20,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Set up compatible Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
       - name: Build Debug and Release APKs
-        run: gradle assembleDebug assembleRelease
+        run: gradle --no-daemon --stacktrace assembleDebug assembleRelease
 
       - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: XOVA-Android-APKs
           path: app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
