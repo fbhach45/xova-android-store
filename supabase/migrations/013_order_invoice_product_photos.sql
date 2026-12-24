@@ -4,6 +4,13 @@
 alter table public.order_items
   add column if not exists product_image_url text;
 
+-- Backfill photos for previous orders where the linked product still exists.
+update public.order_items oi
+set product_image_url = p.image_url
+from public.products p
+where oi.product_id = p.id
+  and oi.product_image_url is null;
+
 drop function if exists public.place_xova_order(text, text, text, jsonb, integer);
 
 create or replace function public.place_xova_order(
