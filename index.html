@@ -14,15 +14,14 @@
 </style>
 </head>
 <body>
-<div class="announcement">COMPLIMENTARY CARE WITH EVERY ORDER &nbsp; • &nbsp; CASH ON DELIVERY AVAILABLE</div>
+<div class="announcement" id="webAnnouncement">COMPLIMENTARY CARE WITH EVERY ORDER &nbsp; • &nbsp; CASH ON DELIVERY AVAILABLE</div>
 <header class="nav">
 <a class="brand" href="#">XOVA<small>COLLECTION</small></a>
 <nav class="navlinks" id="navlinks"><a href="#home">HOME</a><a href="#categories">CATEGORIES</a><a href="#shop">SHOP</a><a href="#offers">OFFERS</a><a href="#footer">CONTACT</a></nav>
 <div class="navactions"><button class="iconbtn" id="accountBtn">ACCOUNT</button><button class="iconbtn" id="cartBtn">BAG (<span id="cartCount">0</span>)</button><button class="menu-btn" id="menuBtn">☰</button></div>
 </header>
 <main>
-<section class="hero" id="home"><div class="hero-copy"><div class="eyebrow">THE ART OF EVERYDAY ELEGANCE</div><h1>Jewellery that<br><em>feels like you.</em></h1><p>Thoughtfully chosen pieces to celebrate your style, your story, and every little moment in between. Find your signature shine with XOVA Collection.</p><a class="cta" href="#shop">EXPLORE COLLECTION <span>↗</span></a></div><div class="hero-image" role="img" aria-label="Elegant jewellery editorial"></div></section>
-<div class="trustbar"><div><b>✧ CURATED DESIGNS</b>Pieces with personality</div><div><b>✧ CASH ON DELIVERY</b>Pay at your doorstep</div><div><b>✧ CAREFULLY PACKED</b>Made gift-ready</div><div><b>✧ BANGLADESH WIDE</b>Delivery across the country</div></div>
+<section class="hero" id="home"><div class="hero-copy"><div class="eyebrow" id="webHeroEyebrow">THE ART OF EVERYDAY ELEGANCE</div><h1><span id="webHeroTitle">Jewellery that</span><br><em id="webHeroAccent">feels like you.</em></h1><p id="webHeroSubtitle">Thoughtfully chosen pieces to celebrate your style, your story, and every little moment in between. Find your signature shine with XOVA Collection.</p><a class="cta" id="webHeroButton" href="#shop">EXPLORE COLLECTION <span>↗</span></a></div><div class="hero-image" id="webHeroImage" role="img" aria-label="Elegant jewellery editorial"></div></section><div class="trustbar"><div><b>✧ CURATED DESIGNS</b>Pieces with personality</div><div><b>✧ CASH ON DELIVERY</b>Pay at your doorstep</div><div><b>✧ CAREFULLY PACKED</b>Made gift-ready</div><div><b>✧ BANGLADESH WIDE</b>Delivery across the country</div></div>
 <section class="section" id="categories"><div class="section-head"><div class="eyebrow">FIND YOUR FAVOURITE</div><h2>Shop by category</h2><p>Little details. A lasting impression.</p></div><div class="category-grid">
 <div class="category" data-cat="Necklace"><img src="https://images.unsplash.com/photo-1599643478518-a784e5dc4c8f?auto=format&fit=crop&w=700&q=80" alt="Necklaces"><span>Necklaces ↗</span></div>
 <div class="category" data-cat="Earrings"><img src="https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=700&q=80" alt="Earrings"><span>Earrings ↗</span></div>
@@ -32,9 +31,9 @@
 <section class="section shop-section" id="shop"><div class="section-head"><div class="eyebrow">THE XOVA EDIT</div><h2>Discover the collection</h2><p>Find the piece that tells your story.</p></div>
 <div class="toolbar"><div class="filters" id="filters"><button class="filter active" data-filter="All">ALL</button><button class="filter" data-filter="Necklace">NECKLACES</button><button class="filter" data-filter="Bracelet">BRACELETS</button><button class="filter" data-filter="Earrings">EARRINGS</button><button class="filter" data-filter="Ring">RINGS</button></div><input class="search" id="search" placeholder="Search jewellery..."></div>
 <div class="products" id="products"><div class="empty">Loading the collection...</div></div></section>
-<section class="offer" id="offers"><div><div class="eyebrow">A LITTLE SOMETHING SPECIAL</div><h2>Make room for a little sparkle.</h2><p>Explore selected pieces and special prices in our offers collection.</p></div><a class="cta" href="#shop">SHOP OFFERS ↗</a></section>
+<section class="offer" id="offers"><div><div class="eyebrow" id="webOfferEyebrow">A LITTLE SOMETHING SPECIAL</div><h2 id="webOfferTitle">Make room for a little sparkle.</h2><p id="webOfferText">Explore selected pieces and special prices in our offers collection.</p></div><a class="cta" id="webOfferButton" href="#shop">SHOP OFFERS ↗</a></section>
 </main>
-<footer class="footer" id="footer"><div class="footer-top"><div><a class="brand" href="#">XOVA<small>COLLECTION</small></a><p>Jewellery for your everyday moments and extraordinary memories. Curated with care in Bangladesh.</p></div><div><h4>EXPLORE</h4><p><a href="#shop">Shop all</a><br><a href="#categories">Categories</a><br><a href="#offers">Special offers</a></p></div><div><h4>NEED HELP?</h4><p>Cash on Delivery<br>Dhaka delivery: ৳60<br>Outside Dhaka: ৳120<br><a href="https://www.facebook.com/" target="_blank" rel="noreferrer">Facebook</a></p></div></div><div class="copyright"><span>© 2026 XOVA COLLECTION. ALL RIGHTS RESERVED.</span><span>Developed by ASIF ARIYAN</span></div></footer>
+<footer class="footer" id="footer"><div class="footer-top"><div><a class="brand" href="#">XOVA<small>COLLECTION</small></a><p id="webFooterAbout">Jewellery for your everyday moments and extraordinary memories. Curated with care in Bangladesh.</p></div><div><h4>EXPLORE</h4><p><a href="#shop">Shop all</a><br><a href="#categories">Categories</a><br><a href="#offers">Special offers</a></p></div><div><h4>NEED HELP?</h4><p>Cash on Delivery<br>Dhaka delivery: ৳60<br>Outside Dhaka: ৳120<br><a id="webFacebook" href="https://www.facebook.com/" target="_blank" rel="noreferrer">Facebook</a></p></div></div><div class="copyright"><span>© 2026 XOVA COLLECTION. ALL RIGHTS RESERVED.</span><span>Developed by ASIF ARIYAN</span></div></footer>
 <div class="modal-backdrop" id="modal"><div class="modal"><button class="close" id="closeModal">×</button><div id="modalContent"></div></div></div>
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -55,6 +54,8 @@ function renderProducts(){
  document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>addToCart(b.dataset.add));
  document.querySelectorAll('[data-heart]').forEach(b=>b.onclick=()=>toggleWish(b.dataset.heart));
 }
+
+async function loadWebsiteContent(){const {data,error}=await supabase.from('app_settings').select('key,value').like('key','website_%');if(error){console.warn('Website content settings:',error.message);return}const v=Object.fromEntries((data||[]).map(x=>[x.key,x.value]));const setText=(id,key)=>{const el=$(id);if(el&&v['website_'+key])el.textContent=v['website_'+key]};setText('webAnnouncement','announcement');setText('webHeroEyebrow','hero_eyebrow');setText('webHeroTitle','hero_title');setText('webHeroAccent','hero_accent');setText('webHeroSubtitle','hero_subtitle');setText('webHeroButton','hero_button');setText('webOfferEyebrow','offer_eyebrow');setText('webOfferTitle','offer_title');setText('webOfferText','offer_text');setText('webOfferButton','offer_button');setText('webFooterAbout','footer_about');if(v.website_hero_image){$('webHeroImage').style.backgroundImage='linear-gradient(90deg,#0a171000,#07100b22),url("'+v.website_hero_image.replace(/"/g,'%22')+'")';}if(v.website_facebook_url){$('webFacebook').href=v.website_facebook_url}}
 async function loadProducts(){
  const {data,error}=await supabase.from('products').select('*').eq('is_active',true).gt('stock',0).order('created_at',{ascending:false});
  if(error){$('products').innerHTML='<div class="empty">We could not load products right now. Please refresh in a moment.</div>';console.error(error);return}
@@ -111,6 +112,6 @@ $('navlinks').querySelectorAll('a').forEach(a=>a.onclick=()=>$('navlinks').class
 $('filters').querySelectorAll('button').forEach(b=>b.onclick=()=>{category=b.dataset.filter;$('filters').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x===b));renderProducts()});
 document.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>{category=el.dataset.cat;$('filters').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.filter===category));renderProducts();location.hash='#shop'});
 $('search').oninput=e=>{search=e.target.value.toLowerCase();renderProducts()};
-saveCart();await getUser();await loadProducts();
+saveCart();await getUser();await loadWebsiteContent();await loadProducts();
 </script>
 </body></html>
