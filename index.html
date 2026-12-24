@@ -44,7 +44,7 @@ let cart=JSON.parse(localStorage.getItem('xova_cart')||'[]');let wishlist=new Se
 const money=n=>'৳'+Number(n||0).toLocaleString('en-BD');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function phoneDigits(v){let d=v.replace(/\D/g,'');if(d.startsWith('880'))d=d.slice(2);return d}
-function authEmail(v){let d=v.replace(/\\D/g,'');if(d.startsWith('01')&&d.length===11)d='88'+d;return 'p'+d+'@customers.xova.app'}
+function authEmail(v){let d=v.replace(/\D/g,'');if(d.startsWith('01')&&d.length===11)d='88'+d;return 'p'+d+'@customers.xova.app'}
 function saveCart(){localStorage.setItem('xova_cart',JSON.stringify(cart));$('cartCount').textContent=cart.reduce((n,x)=>n+x.quantity,0)}
 function openModal(html){$('modalContent').innerHTML=html;$('modal').classList.add('show')}
 function closeModal(){$('modal').classList.remove('show')}
