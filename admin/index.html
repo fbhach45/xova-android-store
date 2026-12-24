@@ -7,6 +7,7 @@
 <main>
 <section id="login" class="panel" style="max-width:430px;margin:50px auto"><h2>Admin Login</h2><p class="muted">Sign in using your registered admin phone number.</p><input id="phone" placeholder="01XXXXXXXXX"><input id="password" type="password" placeholder="Password"><button id="signin">Login securely</button><p id="loginmsg" class="muted"></p></section>
 <section id="dashboard" class="hidden">
+<div id="orderNotice" class="panel hidden" style="border-color:#39d98a;background:#10251a"><b>🔔 New order received!</b><p id="orderNoticeText" class="muted"></p></div>
 <div class="grid">
 <div class="panel"><small>PRODUCTS</small><h2 id="productCount">0</h2></div>
 <div class="panel"><small>TOTAL ORDERS</small><h2 id="orderCount">0</h2></div>
@@ -25,11 +26,13 @@
 <script type="module">
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const supabase=createClient('https://lgncfjgqvztwzuytwsic.supabase.co','sb_publishable_SWUUMCthJZ6BJRFXWEQqmA_XVYZoMH-');
-const $=id=>document.getElementById(id);let editing=null;
+const $=id=>document.getElementById(id);let editing=null;let knownOrderIds=null;let orderChannel=null;let orderPoll=null;
+function announceNewOrders(rows){if(!rows.length)return;const newest=rows[0];$('orderNotice').classList.remove('hidden');$('orderNoticeText').textContent=rows.length+' new order(s). Latest: '+(newest.customer_name||'Customer')+' · ৳'+Number(newest.total||0).toLocaleString('en-BD');if('Notification' in window&&Notification.permission==='granted'){new Notification('XOVA — New Order',{body:(newest.customer_name||'Customer')+' · ৳'+Number(newest.total||0).toLocaleString('en-BD')});}try{const C=window.AudioContext||window.webkitAudioContext;if(C){const ctx=new C(),osc=ctx.createOscillator(),gain=ctx.createGain();osc.connect(gain);gain.connect(ctx.destination);osc.frequency.value=880;gain.gain.value=.08;osc.start();osc.stop(ctx.currentTime+.22);}}catch{}}
+function startOrderUpdates(){if(orderChannel)return;orderChannel=supabase.channel('xova-admin-orders').on('postgres_changes',{event:'INSERT',schema:'public',table:'orders'},async()=>{await refresh()}).subscribe();orderPoll=setInterval(()=>refresh(),20000);if('Notification' in window&&Notification.permission==='default')Notification.requestPermission().catch(()=>{});}
 function normalizePhone(v){let d=v.replace(/\D/g,'');if(d.startsWith('01')&&d.length===11)return '+88'+d;if(d.startsWith('8801')&&d.length===13)return '+'+d;return v.trim()}
 function loginEmail(v){return 'p'+normalizePhone(v).replace(/\D/g,'')+'@customers.xova.app'}
 function status(t){$('status').textContent=t}
-async function requireAdmin(){const {data:{user}}=await supabase.auth.getUser();if(!user)throw Error('Please login.');const {data,error}=await supabase.from('profiles').select('role').eq('id',user.id).single();if(error||data.role!=='admin'){await supabase.auth.signOut();throw Error('Access denied. This account is not an XOVA admin.')} $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');await refresh();await loadBranding()}
+async function requireAdmin(){const {data:{user}}=await supabase.auth.getUser();if(!user)throw Error('Please login.');const {data,error}=await supabase.from('profiles').select('role').eq('id',user.id).single();if(error||data.role!=='admin'){await supabase.auth.signOut();throw Error('Access denied. This account is not an XOVA admin.')} $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');await refresh();await loadBranding();startOrderUpdates()}
 $('signin').onclick=async()=>{ $('loginmsg').textContent='Checking account...';const {error}=await supabase.auth.signInWithPassword({email:loginEmail($('phone').value),password:$('password').value});if(error){$('loginmsg').textContent=error.message;return}try{await requireAdmin()}catch(e){$('loginmsg').textContent=e.message}};
 $('logout').onclick=async()=>{await supabase.auth.signOut();location.reload()};
 async function refresh(){
@@ -39,6 +42,7 @@ async function refresh(){
   supabase.from('profiles').select('id,full_name,phone,created_at',{count:'exact'}).eq('role','customer').order('created_at',{ascending:false})
  ]);
  if(pe||oe||ce){status((pe||oe||ce).message);return}
+ if(knownOrderIds===null){knownOrderIds=new Set(os.map(o=>o.id));}else{const fresh=os.filter(o=>!knownOrderIds.has(o.id));fresh.forEach(o=>knownOrderIds.add(o.id));if(fresh.length)announceNewOrders(fresh);}
  const money=n=>'৳'+Number(n||0).toLocaleString('en-BD');
  const dateKey=d=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dhaka',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d));
  const today=dateKey(new Date()),month=today.slice(0,7);
