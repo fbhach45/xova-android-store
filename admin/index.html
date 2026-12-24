@@ -53,7 +53,7 @@ $('logout').onclick=async()=>{await supabase.auth.signOut();location.reload()};
 async function refresh(){
  const [{data:ps,error:pe},{data:os,error:oe},{data:cs,count:cc,error:ce}]=await Promise.all([
   supabase.from('products').select('*').order('created_at',{ascending:false}),
-  supabase.from('orders').select('*,steadfast_status,steadfast_consignment_id,steadfast_tracking_code,steadfast_booked_at,steadfast_error,order_items(product_name,unit_price,quantity,line_total,product_image_url)').order('created_at',{ascending:false}).limit(1000),
+  supabase.from('orders').select('*,order_items(product_name,unit_price,quantity,line_total,product_image_url)').order('created_at',{ascending:false}).limit(1000),
   supabase.from('profiles').select('id,full_name,phone,created_at',{count:'exact'}).eq('role','customer').order('created_at',{ascending:false})
  ]);
  if(pe||oe||ce){status((pe||oe||ce).message);return}
