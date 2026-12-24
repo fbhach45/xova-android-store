@@ -14,6 +14,47 @@
 
 /* XOVA customer support chat */
 .chat-launch{position:fixed;right:16px;bottom:16px;z-index:70;border:0;border-radius:999px;background:#49d994;color:#07140c;padding:9px 13px;font-size:12px;font-weight:800;letter-spacing:.3px;box-shadow:0 5px 18px #0007;width:auto}.chat-launch small{display:block;font-size:8px;font-weight:600;color:#123d27}.chat-panel{position:fixed;right:22px;bottom:86px;z-index:71;width:min(360px,calc(100vw - 28px));height:480px;max-height:calc(100vh - 120px);background:#101b14;border:1px solid #49d99466;border-radius:16px;box-shadow:0 18px 60px #000b;display:none;grid-template-rows:auto 1fr auto;overflow:hidden}.chat-panel.open{display:grid}.chat-head{padding:14px 16px;background:#15291d;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #26372c}.chat-head b{color:#b4f0ce}.chat-head button{background:transparent;border:0;color:white;font-size:22px;width:auto;padding:0;margin:0}.chat-messages{padding:14px;overflow:auto;display:flex;flex-direction:column;gap:9px}.chat-bubble{max-width:86%;padding:10px 12px;border-radius:12px;background:#203629;color:#f4f6f1;font-size:13px;line-height:1.5;overflow-wrap:anywhere}.chat-bubble.mine{align-self:flex-end;background:#49d994;color:#07140c}.chat-bubble small{display:block;font-size:9px;opacity:.7;margin-top:4px}.chat-compose{display:flex;gap:7px;padding:10px;border-top:1px solid #26372c}.chat-compose input{flex:1;min-width:0;background:#07100b;border:1px solid #34483a;border-radius:9px;padding:11px;color:white}.chat-compose button{width:auto;margin:0;padding:0 14px;background:#49d994;color:#07140c;border:0;border-radius:9px;font-weight:800}.chat-empty{color:#9ba99f;font-size:12px;text-align:center;margin:auto;line-height:1.7}.chat-login{padding:20px;text-align:center;color:#b9c7bd;font-size:13px}.chat-login button{background:#49d994;color:#07140c;border:0;padding:11px 18px;border-radius:8px;font-weight:800;margin-top:12px}
+
+
+/* XOVA mobile viewport and width safety */
+html, body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+body {
+  overflow-x: hidden;
+}
+@media (max-width: 650px) {
+  html, body, main, header, footer, section, .announcement, .nav,
+  .hero, .trustbar, .category-grid, .shop-section, .products,
+  .offer, .footer, .footer-top {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .nav {
+    width: 100%;
+  }
+  .hero, .trustbar, .section, .shop-section, .offer, .footer {
+    width: 100%;
+  }
+  .products {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .product, .product-info, .product-photo {
+    min-width: 0;
+  }
+  .search, .search-wrap {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .announcement {
+    width: 100%;
+    overflow: hidden;
+  }
+}
+
 </style>
 </head>
 <body>
