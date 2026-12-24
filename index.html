@@ -135,6 +135,6 @@ function renderSearchSuggestions(){
 $('search').oninput=renderSearchSuggestions;
 $('search').onkeydown=e=>{if(e.key==='Escape')hideSearchSuggestions();if(e.key==='Enter'){const first=$('searchSuggestions').querySelector('[data-suggest]');if(first)first.click();else hideSearchSuggestions()}};
 document.addEventListener('click',e=>{if(!e.target.closest('.search-wrap'))hideSearchSuggestions()});
-saveCart();await getUser();await loadWebsiteContent();await loadProducts();
+saveCart();await Promise.allSettled([getUser(),loadWebsiteContent(),loadProducts()]);
 </script>
 </body></html>
