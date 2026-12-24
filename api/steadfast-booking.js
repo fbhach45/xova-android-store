@@ -70,6 +70,15 @@ module.exports = async (req, res) => {
     if (["Cancelled", "Returned"].includes(order.status)) return send(res, 409, { error: "Cancelled/Returned orders cannot be booked." });
     if (!order.customer_name || !order.address || Number(order.total) < 0) return send(res, 422, { error: "Order is missing required recipient or COD details." });
 
+    const payload = {
+      invoice: "XOVA-" + order.id,
+      recipient_name: String(order.customer_name).trim().slice(0, 100),
+      recipient_phone: normalizePhone(order.phone),
+      recipient_address: String(order.address).trim().slice(0, 250),
+      cod_amount: Math.round(Number(order.total)),
+      note: "XOVA Collection order " + order.id
+    };
+
     // Atomic claim: only one scan can move an unbooked/failed order into booking.
     let claim = await supabase(
       "/rest/v1/orders?id=eq." + encodeURIComponent(order.id) + "&steadfast_status=is.null",
@@ -89,16 +98,6 @@ module.exports = async (req, res) => {
       if (state?.steadfast_consignment_id) return send(res, 200, { alreadyBooked: true, consignment: { consignment_id: state.steadfast_consignment_id, tracking_code: state.steadfast_tracking_code, status: state.steadfast_status } });
       return send(res, 409, { error: state?.steadfast_status === "booking" ? "This order is already being booked. Please wait." : "This order cannot be claimed for booking." });
     }
-
-    const invoice = "XOVA-" + order.id;
-    const payload = {
-      invoice,
-      recipient_name: String(order.customer_name).trim().slice(0, 100),
-      recipient_phone: normalizePhone(order.phone),
-      recipient_address: String(order.address).trim().slice(0, 250),
-      cod_amount: Math.round(Number(order.total)),
-      note: "XOVA Collection order " + order.id
-    };
 
     let courierData;
     try {
