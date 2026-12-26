@@ -274,7 +274,8 @@ fun XovaApp() {
         )
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = XovaBlack) {
-            when (route) {
+            Box(Modifier.fillMaxSize()) {
+                when (route) {
                 "session_check" -> Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
@@ -518,6 +519,8 @@ fun XovaApp() {
                         }
                     }
                 }
+                }
+                AutoUpdateChecker()
             }
         }
     }
