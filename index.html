@@ -140,6 +140,22 @@ async function showProductDetails(id){
    if(reviewError)reviewBox.innerHTML='<h4>Customer Reviews</h4><p>Could not load reviews: '+esc(reviewError.message)+'</p>';
    else if(!reviewRows?.length)reviewBox.innerHTML='<h4>Customer Reviews</h4><p>No approved reviews for this product yet.</p>';
    else reviewBox.innerHTML='<h4>Customer Reviews ('+reviewRows.length+')</h4>'+reviewRows.map(r=>'<article class="product-review-item"><div class="review-stars">'+('★'.repeat(Number(r.rating)||5))+'</div><p>“'+esc(r.review_text)+'”</p><b>'+esc(r.customer_name)+'</b></article>').join('');
+   reviewBox.insertAdjacentHTML('beforeend',`<form id="customerProductReviewForm" style="border-top:1px solid #26372c;margin-top:16px;padding-top:16px;display:grid;gap:9px"><h4 style="margin:0">Write a Review</h4><p style="margin:0">আপনার অভিজ্ঞতা লিখুন। Review প্রকাশের আগে XOVA টিম যাচাই করবে।</p><input id="customerReviewName" class="field" maxlength="80" placeholder="আপনার নাম" required><select id="customerReviewRating" class="field" required><option value="5">★★★★★ — Excellent</option><option value="4">★★★★ — Very good</option><option value="3">★★★ — Good</option><option value="2">★★ — Fair</option><option value="1">★ — Poor</option></select><textarea id="customerReviewText" class="field" maxlength="2000" rows="4" placeholder="আপনার Review লিখুন..." required></textarea><button id="customerReviewSubmit" class="cta" type="submit" style="margin:0">SUBMIT REVIEW</button><p id="customerReviewStatus" class="message" aria-live="polite" style="margin:0"></p></form>`);
+   const reviewForm=$('customerProductReviewForm');
+   reviewForm.onsubmit=async e=>{
+    e.preventDefault();
+    const submit=$('customerReviewSubmit'),msg=$('customerReviewStatus');
+    const payload={product_id:id,customer_name:$('customerReviewName').value.trim(),rating:Number($('customerReviewRating').value),review_text:$('customerReviewText').value.trim(),is_approved:false};
+    if(payload.customer_name.length<2||payload.review_text.length<3){msg.textContent='নাম ও Review কমপক্ষে ৩ অক্ষর লিখুন।';return}
+    submit.disabled=true;submit.textContent='Submitting...';msg.textContent='আপনার Review জমা হচ্ছে...';
+    try{
+     await ensureGuestSession();
+     const {error}=await supabase.from('customer_reviews').insert(payload);
+     if(error)throw error;
+     reviewForm.reset();msg.textContent='ধন্যবাদ! আপনার Review জমা হয়েছে। Admin অনুমোদন করলে এখানে দেখা যাবে।';
+    }catch(err){msg.textContent='Review জমা হয়নি: '+(err.message||'আবার চেষ্টা করুন।')}
+    finally{submit.disabled=false;submit.textContent='SUBMIT REVIEW'}
+   };
   }
  }
  $('quickViewMainImage').style.cursor='zoom-in';$('quickViewMainImage').onclick=()=>openImageZoom($('quickViewMainImage').src,p.name);document.querySelectorAll('[data-gallery-index]').forEach(thumb=>{const change=()=>{const i=Number(thumb.dataset.galleryIndex);$('quickViewMainImage').src=photos[i];document.querySelectorAll('[data-gallery-index]').forEach(t=>t.classList.toggle('active',t===thumb))};thumb.onclick=change;thumb.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();change()}}});
