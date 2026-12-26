@@ -27,7 +27,8 @@ data class XovaRemoteProduct(
     val imageUrl: String?,
     val description: String = "",
     val discountPercent: Int = 0,
-    val collectionTags: List<String> = emptyList()
+    val collectionTags: List<String> = emptyList(),
+    val imageUrls: List<String> = emptyList()
 )
 
 
@@ -94,7 +95,7 @@ object XovaApi {
     }
 
     fun loadProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
-        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url,description,discount_percent,collection_tags&is_active=eq.true&order=created_at.desc&limit=100")
+        val req = Request.Builder().url("$BASE/rest/v1/products?select=id,name,category,price,stock,image_url,product_images,description,discount_percent,collection_tags&is_active=eq.true&order=created_at.desc&limit=100")
             .addHeader("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
             .addHeader("Authorization", "Bearer " + (context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).getString("access_token", BuildConfig.SUPABASE_PUBLISHABLE_KEY) ?: BuildConfig.SUPABASE_PUBLISHABLE_KEY))
             .get().build()
@@ -120,6 +121,7 @@ object XovaApi {
                                 price = p.optDouble("price", 0.0).toInt(),
                                 stock = p.optInt("stock", 0),
                                 imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
+                                imageUrls = p.optJSONArray("product_images")?.let { images -> (0 until images.length()).map { images.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
                                 description = p.optString("description"),
                                 discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 50),
                                 collectionTags = p.optJSONArray("collection_tags")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
@@ -357,11 +359,13 @@ object XovaApi {
         } catch (e: Exception) { callback(false, "ছবি পড়া যায়নি: ${e.message ?: "Unknown error"}") }
     }
 
-    fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, discountPercent: Int = 0, collectionTags: List<String> = emptyList(), callback: (Boolean, String) -> Unit) {
+    fun saveAdminProduct(context: Context, id: String?, name: String, category: String, price: Int, stock: Int, imageUrl: String, description: String, discountPercent: Int = 0, collectionTags: List<String> = emptyList(), imageUrls: List<String> = emptyList(), callback: (Boolean, String) -> Unit) {
         val tagArray = JSONArray()
         collectionTags.distinct().filter { it in listOf("Flash Sale", "Premium Collection", "Hot Sale", "New Arrivals", "Best Sellers", "Exclusive Combo") }.forEach { tagArray.put(it) }
         val payload = JSONObject().put("name", name.trim()).put("category", category.trim()).put("price", price).put("stock", stock).put("description", description.trim()).put("discount_percent", discountPercent.coerceIn(0, 50)).put("collection_tags", tagArray).put("is_active", true)
         if (imageUrl.isNotBlank()) payload.put("image_url", imageUrl.trim())
+        val images = (imageUrls.ifEmpty { listOfNotNull(imageUrl.takeIf { it.isNotBlank() }) }).distinct().take(3)
+        payload.put("product_images", JSONArray(images))
         val builder = if (id.isNullOrBlank()) request(context, "rest/v1/products").post(payload.toString().toRequestBody(jsonType))
             else request(context, "rest/v1/products?id=eq.$id").patch(payload.toString().toRequestBody(jsonType))
         val req = builder.addHeader("Prefer", "return=minimal").build()
