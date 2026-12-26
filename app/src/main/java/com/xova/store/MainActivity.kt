@@ -673,7 +673,19 @@ private fun XovaAuthFields(
                 } else {
                     onBusy(true); onStatus("Connecting securely to XOVA...")
                     if (isSignUp) XovaAuth.signUp(context, fullName.trim(), phone, password) { ok, result ->
-                        onBusy(false); onStatus(result); if (ok) onStatus("Account created. Please login.")
+                        onBusy(false)
+                        onStatus(result)
+                        if (ok) {
+                            val savedSession = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
+                            val accessToken = savedSession.getString("access_token", null)
+                            if (!accessToken.isNullOrBlank()) {
+                                // Supabase returned an authenticated session: enter the app immediately.
+                                onAuthSuccess()
+                            } else {
+                                // Do not pretend the customer is signed in when email confirmation is required.
+                                onStatus("Account created, but automatic login needs Supabase email confirmation to be disabled. Please contact XOVA support.")
+                            }
+                        }
                     } else XovaAuth.signIn(context, phone, password) { ok, result ->
                         onBusy(false); onStatus(result); if (ok) onAuthSuccess()
                     }
