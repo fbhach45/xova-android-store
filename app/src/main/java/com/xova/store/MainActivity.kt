@@ -63,7 +63,7 @@ private val XovaGreen = Color(0xFF39D98A)
 private val XovaText = Color(0xFFF2F7F3)
 private val XovaMuted = Color(0xFF9AA79F)
 
-data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null, val description: String = "", val stock: Int = 99, val discountPercent: Int = 0, val collectionTags: List<String> = emptyList()) { val offerPrice: Int get() = if (discountPercent > 0) (price * (100 - discountPercent) + 50) / 100 else price }
+data class Product(val name: String, val category: String, val price: Int, val emoji: String, val id: String? = null, val imageUrl: String? = null, val description: String = "", val stock: Int = 99, val discountPercent: Int = 0, val collectionTags: List<String> = emptyList(), val imageUrls: List<String> = emptyList()) { val offerPrice: Int get() = if (discountPercent > 0) (price * (100 - discountPercent) + 50) / 100 else price }
 
 private fun wishlistKey(context: android.content.Context): String {
     val userId = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE).getString("user_id", null)
@@ -83,7 +83,8 @@ private fun readWishlist(context: android.content.Context): List<Product> {
                 item.optString("id").takeIf { it.isNotBlank() && it != "null" },
                 item.optString("imageUrl").takeIf { it.isNotBlank() && it != "null" },
                 item.optString("description"), item.optInt("stock", 99),
-                item.optInt("discountPercent")
+                item.optInt("discountPercent"),
+                imageUrls = item.optJSONArray("imageUrls")?.let { arr -> (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
             )
         }
     }.getOrDefault(emptyList())
@@ -95,7 +96,7 @@ private fun writeWishlist(context: android.content.Context, products: List<Produ
         array.put(JSONObject().put("name", p.name).put("category", p.category)
             .put("price", p.price).put("emoji", p.emoji).put("id", p.id)
             .put("imageUrl", p.imageUrl).put("description", p.description)
-            .put("stock", p.stock).put("discountPercent", p.discountPercent))
+            .put("stock", p.stock).put("discountPercent", p.discountPercent).put("imageUrls", JSONArray(p.imageUrls)))
     }
     context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
         .edit().putString(wishlistKey(context), array.toString()).apply()
@@ -190,7 +191,7 @@ fun XovaApp() {
         }
         XovaApi.loadProducts(context) { loaded, _ ->
             if (loaded != null) {
-                storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl, it.description, it.stock, it.discountPercent, it.collectionTags) }
+                storeProducts = loaded.map { Product(it.name, it.category, it.price, "💎", it.id, it.imageUrl, it.description, it.stock, it.discountPercent, it.collectionTags, it.imageUrls) }
             }
             finishOneLoad()
         }
@@ -328,9 +329,9 @@ fun XovaApp() {
                     ProductDetailScreen(
                         product = product,
                         onBack = { route = productReturnRoute; selectedTab = "Home" },
-                        onAddToCart = { cart = cart + product; route = "store"; selectedTab = "Cart" },
-                        onBuyNow = {
-                            cart = listOf(product)
+                        onAddToCart = { quantity -> cart = cart + List(quantity.coerceIn(1, product.stock)) { product }; route = "store"; selectedTab = "Cart" },
+                        onBuyNow = { quantity ->
+                            cart = List(quantity.coerceIn(1, product.stock)) { product }
                             val token = context.getSharedPreferences("xova_session", android.content.Context.MODE_PRIVATE)
                                 .getString("access_token", null)
                             if (token.isNullOrBlank()) {
@@ -1113,7 +1114,7 @@ fun ShopScreen(
             ) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
-                        Modifier.size(82.dp).background(Color(0xFF22362A), RoundedCornerShape(16.dp)),
+                        Modifier.size(82.dp).background(Color(0xFF22362A), RoundedCornerShape(16.dp)).clickable { onDetails(product) },
                         contentAlignment = Alignment.Center
                     ) {
                         if (!product.imageUrl.isNullOrBlank()) {
@@ -1128,7 +1129,7 @@ fun ShopScreen(
                         }
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f).clickable { onDetails(product) }, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(product.category.uppercase(), color = XovaGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                         Text(product.name, color = XovaText, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         if (product.discountPercent > 0) {
@@ -1210,9 +1211,12 @@ fun OfferProductsScreen(products: List<Product>, onBack: () -> Unit, onDetails: 
 fun ProductDetailScreen(
     product: Product,
     onBack: () -> Unit,
-    onAddToCart: () -> Unit,
-    onBuyNow: () -> Unit
+    onAddToCart: (Int) -> Unit,
+    onBuyNow: (Int) -> Unit
 ) {
+    var quantity by remember(product.id) { mutableIntStateOf(1) }
+    var selectedImage by remember(product.id) { mutableIntStateOf(0) }
+    val gallery = (product.imageUrls.ifEmpty { listOfNotNull(product.imageUrl) }).distinct().take(3)
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1223,13 +1227,17 @@ fun ProductDetailScreen(
             shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = XovaPanel)
         ) {
-            if (!product.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = product.imageUrl,
-                    contentDescription = product.name,
-                    modifier = Modifier.fillMaxWidth().height(280.dp),
-                    contentScale = ContentScale.Crop
-                )
+            if (gallery.isNotEmpty()) {
+                AsyncImage(model = gallery.getOrNull(selectedImage) ?: gallery.first(), contentDescription = product.name, modifier = Modifier.fillMaxWidth().height(280.dp), contentScale = ContentScale.Crop)
+                if (gallery.size > 1) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        gallery.forEachIndexed { index, url ->
+                            Card(modifier = Modifier.size(66.dp).clickable { selectedImage = index }, border = if (selectedImage == index) androidx.compose.foundation.BorderStroke(2.dp, XovaGreen) else null, colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
+                                AsyncImage(model = url, contentDescription = "Product image " + (index + 1), modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                            }
+                        }
+                    }
+                }
             } else {
                 Box(
                     Modifier.fillMaxWidth().height(220.dp).background(Color(0xFF22362A)),
@@ -1246,12 +1254,22 @@ fun ProductDetailScreen(
                 Text(if (product.id.isNullOrBlank()) "Demo preview — Admin থেকে real product যোগ করতে হবে" else if (product.stock > 0) "In stock: ${product.stock}" else "Out of stock", color = if (product.id.isNullOrBlank()) XovaMuted else if (product.stock > 0) XovaMuted else Color(0xFFFF7777))
                 Text(product.description.ifBlank { "Premium XOVA jewellery. Cash on Delivery available across Bangladesh." }, color = XovaText)
                 if (product.id.isNullOrBlank()) Text("এটি শুধু Demo Preview। অর্ডার করতে Admin Dashboard → Products থেকে আসল পণ্য যোগ করুন।", color = Color(0xFFFFC56B), fontSize = 12.sp)
+                if (!product.id.isNullOrBlank()) {
+                    Text("QUANTITY", color = XovaGreen, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        OutlinedButton(onClick = { quantity = (quantity - 1).coerceAtLeast(1) }, enabled = quantity > 1) { Text("−") }
+                        Text(quantity.toString(), color = XovaText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                        OutlinedButton(onClick = { quantity = (quantity + 1).coerceAtMost(product.stock) }, enabled = quantity < product.stock) { Text("+") }
+                        Text("Max " + product.stock, color = XovaMuted, fontSize = 11.sp)
+                    }
+                    Text("Subtotal: ৳" + (product.offerPrice * quantity), color = XovaGreen, fontWeight = FontWeight.Bold)
+                }
             }
         }
-        Button(onClick = onAddToCart, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onAddToCart(quantity) }, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("ADD TO CART")
         }
-        OutlinedButton(onClick = onBuyNow, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(onClick = { onBuyNow(quantity) }, enabled = product.stock > 0 && !product.id.isNullOrBlank(), modifier = Modifier.fillMaxWidth()) {
             Text("BUY NOW", color = XovaGreen)
         }
         Text("Cash on Delivery · Inside Dhaka ৳60 · Outside Dhaka ৳120", color = XovaMuted, fontSize = 12.sp)
@@ -1569,6 +1587,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
     var price by remember { mutableStateOf("") }
     var stock by remember { mutableStateOf("0") }
     var imageUrl by remember { mutableStateOf("") }
+    var imageUrls by remember { mutableStateOf(listOf<String>()) }
     var description by remember { mutableStateOf("") }
     var editingId by remember { mutableStateOf<String?>(null) }
     var selectedCollectionTags by remember { mutableStateOf(setOf<String>()) }
@@ -1582,14 +1601,26 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
     var logoImage by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Loading admin data...") }
     var busy by remember { mutableStateOf(false) }
-    val productImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
+    val productImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val selected = uris.take(3)
+        if (selected.isNotEmpty()) {
             busy = true
-            status = "Product photo uploading..."
-            XovaApi.uploadAdminImage(context, uri, "products") { ok, result ->
-                busy = false
-                if (ok) { imageUrl = result; status = "Product photo uploaded." } else status = result
+            status = "Uploading " + selected.size + " product photo(s)..."
+            val uploaded = mutableListOf<String>()
+            fun uploadNext(index: Int) {
+                if (index >= selected.size) {
+                    imageUrls = uploaded.toList()
+                    imageUrl = uploaded.firstOrNull().orEmpty()
+                    busy = false
+                    status = if (uploaded.isNotEmpty()) uploaded.size.toString() + " product photo(s) uploaded." else "No product photo uploaded."
+                    return
+                }
+                XovaApi.uploadAdminImage(context, selected[index], "products") { ok, result ->
+                    if (ok) uploaded.add(result) else status = result
+                    uploadNext(index + 1)
+                }
             }
+            uploadNext(0)
         }
     }
     val logoImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -1782,19 +1813,19 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                     OutlinedTextField(price, { price = it }, label = { Text("Price ৳") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                     OutlinedTextField(stock, { stock = it }, label = { Text("Stock") }, modifier = Modifier.weight(1f), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 }
-                OutlinedTextField(imageUrl, { imageUrl = it }, label = { Text("Product photo URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                OutlinedButton(
-                    onClick = { productImagePicker.launch("image/*") },
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text(if (busy) "UPLOADING PHOTO..." else "UPLOAD PRODUCT PHOTO FROM GALLERY") }
-                if (imageUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = imageUrl,
-                        contentDescription = "Selected product photo",
-                        modifier = Modifier.fillMaxWidth().height(150.dp),
-                        contentScale = ContentScale.Crop
-                    )
+                OutlinedTextField(imageUrl, { imageUrl = it; imageUrls = listOf(it).filter { url -> url.isNotBlank() } }, label = { Text("Main product photo URL (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedButton(onClick = { productImagePicker.launch(arrayOf("image/*")) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (busy) "UPLOADING PHOTOS..." else "SELECT UP TO 3 PRODUCT PHOTOS")
+                }
+                Text("একসাথে সর্বোচ্চ ৩টি ছবি নির্বাচন করতে পারবে। প্রথম ছবিটি Main Photo হবে।", color = XovaMuted, fontSize = 11.sp)
+                val previewImages = (imageUrls.ifEmpty { listOfNotNull(imageUrl.takeIf { it.isNotBlank() }) }).take(3)
+                if (previewImages.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    previewImages.forEachIndexed { index, url ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            AsyncImage(model = url, contentDescription = "Product photo " + (index + 1), modifier = Modifier.size(92.dp), contentScale = ContentScale.Crop)
+                            Text("Photo " + (index + 1), color = XovaMuted, fontSize = 10.sp)
+                        }
+                    }
                 }
                 OutlinedTextField(description, { description = it }, label = { Text("Description") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                 Button(onClick = {
@@ -1805,10 +1836,10 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                         status = "Product name, category, price, stock ও 0–50% discount সঠিকভাবে দিন।"
                     } else {
                         busy = true
-                        XovaApi.saveAdminProduct(context, editingId, name, category, p, s, imageUrl, description, discount, selectedCollectionTags.toList()) { ok, result ->
+                        XovaApi.saveAdminProduct(context, editingId, name, category, p, s, imageUrl, description, discount, selectedCollectionTags.toList(), imageUrls) { ok, result ->
                             busy = false; status = result
                             if (ok) {
-                                name = ""; price = ""; stock = "0"; imageUrl = ""; description = ""; discountPercent = "0"; selectedCollectionTags = emptySet(); editingId = null
+                                name = ""; price = ""; stock = "0"; imageUrl = ""; imageUrls = emptyList(); description = ""; discountPercent = "0"; selectedCollectionTags = emptySet(); editingId = null
                                 reload()
                             }
                         }
@@ -1816,7 +1847,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                 }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                     Text(if (busy) "Saving..." else if (editingId == null) "ADD PRODUCT" else "UPDATE PRODUCT")
                 }
-                if (editingId != null) TextButton(onClick = { editingId = null; name = ""; price = ""; stock = "0"; imageUrl = ""; description = ""; discountPercent = "0"; selectedCollectionTags = emptySet() }) { Text("Cancel edit") }
+                if (editingId != null) TextButton(onClick = { editingId = null; name = ""; price = ""; stock = "0"; imageUrl = ""; imageUrls = emptyList(); description = ""; discountPercent = "0"; selectedCollectionTags = emptySet() }) { Text("Cancel edit") }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     products.forEach { p ->
                         Card(colors = CardDefaults.cardColors(containerColor = XovaPanel)) {
@@ -1829,7 +1860,7 @@ fun AdminScreen(context: android.content.Context, onBack: () -> Unit, onLogout: 
                                 TextButton(onClick = {
                                     editingId = p.id; name = p.name; category = p.category; discountPercent = p.discountPercent.toString(); selectedCollectionTags = p.collectionTags.toSet()
                                     price = p.price.toString(); stock = p.stock.toString()
-                                    imageUrl = p.imageUrl.orEmpty(); description = p.description
+                                    imageUrl = p.imageUrl.orEmpty(); imageUrls = p.imageUrls.ifEmpty { listOfNotNull(p.imageUrl) }; description = p.description
                                 }) { Text("Edit") }
                                 TextButton(onClick = {
                                     XovaApi.deleteAdminProduct(context, p.id) { ok, result -> status = result; if (ok) reload() }
