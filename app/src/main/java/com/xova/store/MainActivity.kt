@@ -1048,13 +1048,13 @@ fun ShopScreen(
         }
         Spacer(Modifier.height(8.dp))
         if (showCollections) {
-            val collectionLabels = listOf("Flash Sale", "Premium Collection", "Hot Sale", "New Arrivals", "Best Sellers", "Exclusive Combo")
-            collectionLabels.forEach { tag ->
+            val collectionLabels = listOf("Flash Sale" to "Flash Sale", "Premium Collection" to "Premium Collection", "Hot Sale" to "Hot Sale", "New Arrivals" to "New Arrivals", "Best Sellers" to "Best Sellers", "Combo Offer" to "Exclusive Combo")
+            collectionLabels.forEach { (label, tag) ->
                 val taggedProducts = products.filter { tag in it.collectionTags }
                 if (taggedProducts.isNotEmpty()) {
                     Spacer(Modifier.height(14.dp))
                     Row(Modifier.fillMaxWidth().clickable { onCollection(tag) }, verticalAlignment = Alignment.CenterVertically) {
-                        Text(tag, color = XovaGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(label, color = XovaGreen, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f)); Text("VIEW ALL  →", color = XovaMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(8.dp))
