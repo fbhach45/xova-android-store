@@ -46,10 +46,18 @@ jobs:
           XOVA_KEY_PASSWORD: ${{ secrets.XOVA_KEY_PASSWORD }}
         run: gradle --no-daemon --stacktrace assembleRelease
 
+      - name: Set up Android SDK Build Tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Build Tools
+        run: sdkmanager "build-tools;35.0.0"
+
       - name: Verify APK signature
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
-          apksigner verify --verbose --print-certs "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$APKSIGNER" || (echo "apksigner not found" && exit 1)
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
 
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
