@@ -195,7 +195,17 @@ function applyCategory(nextCategory,{scrollToShop=false}={}){category=nextCatego
 $('filters').querySelectorAll('button').forEach(b=>b.onclick=()=>applyCategory(b.dataset.filter));
 document.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>applyCategory(el.dataset.cat,{scrollToShop:true}));
 function hideSearchSuggestions(){$('searchSuggestions').classList.remove('show')}
-function scrollToProduct(productId){const target=$('product-card-'+CSS.escape(String(productId)));if(!target)return;target.scrollIntoView({behavior:'smooth',block:'center'});target.setAttribute('tabindex','-1');target.focus({preventScroll:true})}
+function scrollToProduct(productId,attempt=0){
+ const target=document.getElementById('product-card-'+String(productId));
+ if(!target){
+  if(attempt<12)setTimeout(()=>scrollToProduct(productId,attempt+1),100);
+  return;
+ }
+ target.setAttribute('tabindex','-1');
+ const top=target.getBoundingClientRect().top+window.scrollY-190;
+ window.scrollTo({top:Math.max(0,top),behavior:'smooth'});
+ target.focus({preventScroll:true});
+}
 function productSearchText(p){
  return Object.entries(p||{}).map(([key,value])=>key==='image_url'||key==='image_urls'?'':Array.isArray(value)?value.join(' '):String(value??'')).join(' ').toLowerCase();
 }
@@ -207,7 +217,7 @@ function renderSearchSuggestions(){
  const matches=products.filter(p=>productSearchText(p).includes(q)).slice(0,8);
  $('searchSuggestions').innerHTML=matches.length?matches.map(p=>{const price=Number(p.price)*(100-Number(p.discount_percent||0))/100;const code=p.product_code||p.product_id||p.sku||p.code||'';return '<button type="button" class="search-suggestion" role="option" data-suggest="'+esc(p.id)+'"><img src="'+esc(p.image_url||'')+'" alt=""><span><b>'+esc(p.name||code||'XOVA Product')+'</b><small>'+esc(code?String(code)+' · ':'')+esc(p.category||'')+' · '+money(price)+'</small></span></button>'}).join(''):'<div class="search-empty">No matching jewellery found. Try a product name or code.</div>';
  $('searchSuggestions').classList.add('show');
- $('searchSuggestions').querySelectorAll('[data-suggest]').forEach(btn=>btn.onclick=()=>{const p=products.find(x=>String(x.id)===String(btn.dataset.suggest));if(!p)return;category='All';$('filters').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.filter==='All'));$('search').value=p.name||'';search=productSearchText(p);hideSearchSuggestions();renderProducts();requestAnimationFrame(()=>requestAnimationFrame(()=>scrollToProduct(p.id)))});
+ $('searchSuggestions').querySelectorAll('[data-suggest]').forEach(btn=>btn.onclick=()=>{const p=products.find(x=>String(x.id)===String(btn.dataset.suggest));if(!p)return;category='All';$('filters').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.filter==='All'));$('search').value=p.name||'';search=productSearchText(p);hideSearchSuggestions();renderProducts();setTimeout(()=>scrollToProduct(p.id),80)});
 }
 $('search').addEventListener('input',renderSearchSuggestions);
 $('search').addEventListener('focus',()=>{if($('search').value.trim())renderSearchSuggestions()});
