@@ -3,9 +3,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
-        android:icon="@drawable/xova_launcher_icon"
-        android:roundIcon="@drawable/xova_launcher_icon"
-        android:label="XOVA FASHION"
+        android:icon="@drawable/xova_jewellery_icon"
+        android:roundIcon="@drawable/xova_jewellery_icon"
+        android:label="XOVA JEWELLERY"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:supportsRtl="true">
         <activity
