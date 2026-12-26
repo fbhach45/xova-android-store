@@ -423,12 +423,13 @@ fun XovaApp() {
                     },
                     floatingActionButton = {
                         if (selectedTab != "Help") {
-                            ExtendedFloatingActionButton(
+                            FloatingActionButton(
                                 onClick = { selectedTab = "Help" },
                                 containerColor = XovaGreen,
-                                contentColor = XovaBlack,
-                                text = { Text("Help Center", fontWeight = FontWeight.Bold) }
-                            )
+                                contentColor = XovaBlack
+                            ) {
+                                Text("Help", fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 ) { innerPadding ->
