@@ -137,7 +137,7 @@ object XovaApi {
     }
 
     fun loadAdminProducts(context: Context, callback: (List<XovaRemoteProduct>?, String?) -> Unit) {
-        val req = request(context, "rest/v1/products?select=id,name,category,price,stock,image_url,description,discount_percent,collection_tags&order=created_at.desc").get().build()
+        val req = request(context, "rest/v1/products?select=id,name,category,price,stock,image_url,product_images,description,discount_percent,collection_tags&order=created_at.desc").get().build()
         client.newCall(req).enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { main.post { callback(null, "Admin products could not be loaded.") } }
             override fun onResponse(call: Call, response: Response) {
@@ -152,6 +152,7 @@ object XovaApi {
                                 category = p.optString("category", "Jewellery"),
                                 price = p.optDouble("price", 0.0).toInt(), stock = p.optInt("stock", 0),
                                 imageUrl = p.optString("image_url").takeIf { url -> url.isNotBlank() && url != "null" },
+                                imageUrls = p.optJSONArray("product_images")?.let { images -> (0 until images.length()).map { images.optString(it) }.filter { it.isNotBlank() } } ?: emptyList(),
                                 description = p.optString("description"),
                                 discountPercent = p.optInt("discount_percent", 0).coerceIn(0, 50),
                                 collectionTags = p.optJSONArray("collection_tags")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter { it.isNotBlank() } } ?: emptyList()
