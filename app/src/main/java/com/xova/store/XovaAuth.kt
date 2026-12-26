@@ -43,6 +43,15 @@ object XovaAuth {
         callback: (Boolean, String) -> Unit
     ) {
         val phone = normalizePhone(phoneInput)
+        // Remove only any previous authentication tokens before a new registration.
+        // Keep local wishlist and other customer preferences intact.
+        context.getSharedPreferences("xova_session", Context.MODE_PRIVATE).edit()
+            .remove("access_token")
+            .remove("refresh_token")
+            .remove("user_id")
+            .remove("customer_name")
+            .remove("customer_phone")
+            .apply()
         val body = JSONObject()
             .put("email", loginEmail(phone))
             .put("password", password)
