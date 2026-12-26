@@ -46,11 +46,12 @@ jobs:
           XOVA_KEY_PASSWORD: ${{ secrets.XOVA_KEY_PASSWORD }}
         run: gradle --no-daemon --stacktrace assembleRelease
 
-      - name: Set up Android SDK Build Tools
-        uses: android-actions/setup-android@v3
-
       - name: Install Android Build Tools
-        run: sdkmanager "build-tools;35.0.0"
+        env:
+          ANDROID_HOME: /usr/local/lib/android/sdk
+        run: |
+          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --install "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
 
       - name: Verify APK signature
         run: |
