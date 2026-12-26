@@ -1,5 +1,8 @@
 name: Build XOVA Jewellery Android APK
 
+permissions:
+  contents: write
+
 on:
   workflow_dispatch:
   push:
@@ -66,3 +69,39 @@ jobs:
           name: XOVA-JEWELLERY-SIGNED-APK
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+      - name: Publish public GitHub Release and update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\\1/p' app/build.gradle.kts | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode = ([0-9]+).*/\\1/p' app/build.gradle.kts | head -n 1)"
+          test -n "$VERSION_NAME"
+          test -n "$VERSION_CODE"
+          TAG="v$VERSION_NAME"
+          APK="app/build/outputs/apk/release/app-release.apk"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --title "XOVA Jewellery $VERSION_NAME" --notes "XOVA Android app version $VERSION_NAME (build $VERSION_CODE)."
+          fi
+
+          APK_URL="https://github.com/fbhach45/xova-android-store/releases/download/$TAG/app-release.apk"
+          cat > app-update.json <<EOF
+          {
+            "versionCode": $VERSION_CODE,
+            "versionName": "$VERSION_NAME",
+            "apkUrl": "$APK_URL",
+            "releaseNotes": "নতুন XOVA আপডেট। আরও ভালো অভিজ্ঞতা ও স্বয়ংক্রিয় আপডেট সুবিধা।"
+          }
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app-update.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: publish XOVA app update manifest [skip ci]"
+            git push origin HEAD:main
+          fi
