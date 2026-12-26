@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "1.4",
-  "apkUrl": "https://github.com/fbhach45/xova-android-store/releases/download/v1.4/app-release.apk",
-  "releaseNotes": "নতুন XOVA আপডেট। আরও ভালো অভিজ্ঞতা ও স্বয়ংক্রিয় আপডেট সুবিধা।"
+  "versionCode": 6,
+  "versionName": "1.5",
+  "apkUrl": "https://github.com/fbhach45/xova-android-store/releases/download/v1.5/app-release.apk",
+  "releaseNotes": "Search suggestion থেকে সরাসরি পণ্যে যাওয়া এবং Category অনুযায়ী পণ্য দেখা ঠিক করা হয়েছে।"
 }
