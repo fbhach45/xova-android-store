@@ -444,7 +444,7 @@ fun XovaApp() {
                                 bannerBadge = homeBannerBadge,
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
-                                products = storeProducts.ifEmpty { demoProducts },
+                                products = catalogue,
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
                                 onWishlist = { product -> toggleWishlist(product) },
@@ -465,7 +465,7 @@ fun XovaApp() {
                                 bannerBadge = homeBannerBadge,
                                 selectedCategory = selectedCategory,
                                 onCategory = { selectedCategory = it },
-                                products = visibleProducts,
+                                products = catalogue,
                                 cartCount = cart.size,
                                 onAdd = { cart = cart + it },
                                 onWishlist = { product -> toggleWishlist(product) },
@@ -874,6 +874,7 @@ fun ShopScreen(
     onDetails: (Product) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
+    var suggestionSelected by remember { mutableStateOf(false) }
     val productListState = rememberLazyListState()
     var pendingProductScroll by remember { mutableStateOf<String?>(null) }
     var categoryScrollRequested by remember { mutableStateOf(false) }
@@ -914,13 +915,17 @@ fun ShopScreen(
             if (it.id?.startsWith(query, ignoreCase = true) == true || it.name.startsWith(query, ignoreCase = true)) 0 else 1
         }.take(5)
     }
-    LaunchedEffect(pendingProductScroll, filteredProducts) {
+    LaunchedEffect(pendingProductScroll, filteredProducts, selectedCategory) {
         val target = pendingProductScroll
-        if (!target.isNullOrBlank()) {
-            val index = filteredProducts.indexOfFirst { it.id == target || it.name == target }
-            if (index >= 0) {
-                kotlinx.coroutines.delay(80)
-                productListState.animateScrollToItem(index + 1)
+        if (!target.isNullOrBlank() && selectedCategory == "All") {
+            repeat(5) {
+                kotlinx.coroutines.delay(100)
+                val index = filteredProducts.indexOfFirst { it.id == target || it.name == target }
+                if (index >= 0) {
+                    productListState.animateScrollToItem(index + 1)
+                    pendingProductScroll = null
+                    return@LaunchedEffect
+                }
             }
             pendingProductScroll = null
         }
@@ -960,7 +965,7 @@ fun ShopScreen(
         }
         OutlinedTextField(
             value = searchText,
-            onValueChange = { searchText = it },
+            onValueChange = { searchText = it; suggestionSelected = false },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             placeholder = { Text("Search jewellery, necklace, ring...") },
@@ -980,7 +985,7 @@ fun ShopScreen(
                 }
             }
         )
-        if (searchSuggestions.isNotEmpty()) {
+        if (!suggestionSelected && searchSuggestions.isNotEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 colors = CardDefaults.cardColors(containerColor = XovaPanel),
@@ -993,6 +998,7 @@ fun ShopScreen(
                                 .clickable {
                                     val target = suggestion.id?.takeIf { it.isNotBlank() } ?: suggestion.name
                                     searchText = target
+                                    suggestionSelected = true
                                     onCategory("All")
                                     pendingProductScroll = suggestion.id ?: suggestion.name
                                 }
@@ -1087,7 +1093,7 @@ fun ShopScreen(
             categories.forEach { category ->
                 FilterChip(
                     selected = selectedCategory == category,
-                    onClick = { onCategory(category); categoryScrollRequested = true },
+                    onClick = { searchText = ""; suggestionSelected = false; onCategory(category); categoryScrollRequested = true },
                     label = { Text(category, fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = XovaGreen,
