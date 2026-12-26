@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -419,6 +420,16 @@ fun XovaApp() {
                                 )
                             }
                         }
+                    },
+                    floatingActionButton = {
+                        if (selectedTab != "Help") {
+                            ExtendedFloatingActionButton(
+                                onClick = { selectedTab = "Help" },
+                                containerColor = XovaGreen,
+                                contentColor = XovaBlack,
+                                text = { Text("Help Center", fontWeight = FontWeight.Bold) }
+                            )
+                        }
                     }
                 ) { innerPadding ->
                     Box(Modifier.fillMaxSize().padding(innerPadding)) {
@@ -485,6 +496,14 @@ fun XovaApp() {
                                 onBack = { selectedTab = "Home" },
                                 onRemove = { product -> wishlist = wishlist - product; writeWishlist(context, wishlist) },
                                 onAddToCart = { product -> cart = cart + product }
+                            )
+                            "Help" -> HelpCenterScreen(
+                                onBack = { selectedTab = "Home" },
+                                onWebsite = {
+                                    runCatching {
+                                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("https://xovacollection.com")))
+                                    }
+                                }
                             )
                             else -> AccountScreen(
                                 customerName = customerName,
@@ -854,6 +873,9 @@ fun ShopScreen(
     onDetails: (Product) -> Unit
 ) {
     var searchText by remember { mutableStateOf("") }
+    val productListState = rememberLazyListState()
+    var pendingProductScroll by remember { mutableStateOf<String?>(null) }
+    var categoryScrollRequested by remember { mutableStateOf(false) }
     val bannerSlides = bannerImageUrls.filter { it.isNotBlank() }.ifEmpty { listOf("https://images.unsplash.com/photo-1617038220319-276d3cfab638?w=1200") }
     var activeBannerIndex by remember { mutableIntStateOf(0) }
     LaunchedEffect(bannerSlides) {
@@ -869,6 +891,7 @@ fun ShopScreen(
         products.filter { product ->
             val searchableText = listOf(
                 product.name,
+                product.id.orEmpty(),
                 product.category,
                 product.description,
                 product.price.toString(),
@@ -883,13 +906,33 @@ fun ShopScreen(
         if (query.isBlank()) emptyList()
         else products.filter { product ->
             product.name.contains(query, ignoreCase = true) ||
+                (product.id?.contains(query, ignoreCase = true) == true) ||
                 product.category.contains(query, ignoreCase = true) ||
                 product.description.contains(query, ignoreCase = true)
         }.distinctBy { it.name }.sortedBy {
-            if (it.name.startsWith(query, ignoreCase = true)) 0 else 1
+            if (it.id?.startsWith(query, ignoreCase = true) == true || it.name.startsWith(query, ignoreCase = true)) 0 else 1
         }.take(5)
     }
+    LaunchedEffect(pendingProductScroll, filteredProducts) {
+        val target = pendingProductScroll
+        if (!target.isNullOrBlank()) {
+            val index = filteredProducts.indexOfFirst { it.id == target || it.name == target }
+            if (index >= 0) {
+                kotlinx.coroutines.delay(80)
+                productListState.animateScrollToItem(index + 1)
+            }
+            pendingProductScroll = null
+        }
+    }
+    LaunchedEffect(categoryScrollRequested, selectedCategory) {
+        if (categoryScrollRequested) {
+            kotlinx.coroutines.delay(80)
+            productListState.animateScrollToItem(1)
+            categoryScrollRequested = false
+        }
+    }
     LazyColumn(
+        state = productListState,
         modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
@@ -946,7 +989,12 @@ fun ShopScreen(
                     searchSuggestions.forEach { suggestion ->
                         Row(
                             modifier = Modifier.fillMaxWidth()
-                                .clickable { searchText = suggestion.name }
+                                .clickable {
+                                    val target = suggestion.id?.takeIf { it.isNotBlank() } ?: suggestion.name
+                                    searchText = target
+                                    onCategory("All")
+                                    pendingProductScroll = suggestion.id ?: suggestion.name
+                                }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -1038,7 +1086,7 @@ fun ShopScreen(
             categories.forEach { category ->
                 FilterChip(
                     selected = selectedCategory == category,
-                    onClick = { onCategory(category) },
+                    onClick = { onCategory(category); categoryScrollRequested = true },
                     label = { Text(category, fontSize = 11.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = XovaGreen,
@@ -1172,6 +1220,54 @@ fun ShopScreen(
     }
 }
 
+
+@Composable
+fun HelpCenterScreen(onBack: () -> Unit, onWebsite: () -> Unit) {
+    var expandedQuestion by remember { mutableIntStateOf(0) }
+    val faqs = listOf(
+        "কীভাবে অর্ডার করব?" to "পছন্দের পণ্য খুলে Add to Cart অথবা Buy Now চাপুন। এরপর নাম, মোবাইল নম্বর ও ঠিকানা দিয়ে Cash on Delivery অর্ডার নিশ্চিত করুন।",
+        "আমার অর্ডার কোথায় দেখব?" to "Account থেকে My Orders / Order History খুলে আপনার অর্ডারের অবস্থা দেখতে পারবেন।",
+        "ডেলিভারি চার্জ কত?" to "ঢাকার ভিতরে ৬০ টাকা এবং ঢাকার বাইরে ১২০ টাকা ডেলিভারি চার্জ প্রযোজ্য।",
+        "পণ্য সম্পর্কে জানতে চাইলে কী করব?" to "পণ্যের Details খুলে তথ্য দেখুন। আরও সহায়তার জন্য XOVA ওয়েবসাইটের Support অংশে যোগাযোগ করুন।",
+        "অ্যাপ আপডেট কীভাবে পাব?" to "নতুন ভার্সন প্রকাশ হলে অ্যাপের ভেতরে Update নোটিশ দেখাবে। Update চাপলে APK ডাউনলোড হবে; Android-এর Install অনুমতি ও নিশ্চিতকরণ দিতে হবে।"
+    )
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        TopBar("HELP CENTER", onBack)
+        Spacer(Modifier.height(8.dp))
+        Text("কীভাবে আপনাকে সাহায্য করতে পারি?", color = XovaText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text("XOVA Customer Support", color = XovaMuted, fontSize = 12.sp)
+        Spacer(Modifier.height(16.dp))
+        Text("সাধারণ প্রশ্ন ও উত্তর", color = XovaGreen, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(faqs.size) { index ->
+                val (question, answer) = faqs[index]
+                Card(
+                    modifier = Modifier.fillMaxWidth().clickable {
+                        expandedQuestion = if (expandedQuestion == index) -1 else index
+                    },
+                    colors = CardDefaults.cardColors(containerColor = XovaPanel),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(question, color = XovaText, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(if (expandedQuestion == index) "−" else "+", color = XovaGreen, fontSize = 20.sp)
+                        }
+                        if (expandedQuestion == index) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(answer, color = XovaMuted, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Button(onClick = onWebsite, modifier = Modifier.fillMaxWidth()) {
+            Text("VISIT XOVA WEBSITE FOR SUPPORT")
+        }
+        Text("Developed by ASIF ARIYAN", color = XovaMuted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
+    }
+}
 
 @Composable
 fun OfferProductsScreen(products: List<Product>, onBack: () -> Unit, onDetails: (Product) -> Unit) {
