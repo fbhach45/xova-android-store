@@ -12,8 +12,8 @@ android {
         applicationId = "com.xova.store"
         minSdk = 24
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         buildConfigField("String", "SUPABASE_URL", "\"https://lgncfjgqvztwzuytwsic.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_SWUUMCthJZ6BJRFXWEQqmA_XVYZoMH-\"")
     }
