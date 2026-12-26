@@ -46,19 +46,19 @@ jobs:
           XOVA_KEY_PASSWORD: ${{ secrets.XOVA_KEY_PASSWORD }}
         run: gradle --no-daemon --stacktrace assembleRelease
 
-      - name: Install Android Build Tools
+      - name: Locate Android apksigner
         env:
           ANDROID_HOME: /usr/local/lib/android/sdk
         run: |
-          "$ANDROID_HOME/cmdline-tools/16.0/bin/sdkmanager" --install "build-tools;35.0.0"
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -perm -u+x 2>/dev/null | sort -V | tail -n 1)"
+          test -n "$APKSIGNER" || (echo "No apksigner executable found in Android SDK build-tools" && find "$ANDROID_HOME" -maxdepth 4 -type f -name apksigner -print && exit 1)
+          echo "APKSIGNER_PATH=$APKSIGNER" >> "$GITHUB_ENV"
 
       - name: Verify APK signature
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
-          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
-          test -x "$APKSIGNER" || (echo "apksigner not found" && exit 1)
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          test -x "$APKSIGNER_PATH" || (echo "apksigner not found at discovered path" && exit 1)
+          "$APKSIGNER_PATH" verify --verbose --print-certs "$APK"
 
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
