@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val xovaKeystoreFile = file("xova-upload-key.jks")
+val xovaStorePassword = System.getenv("XOVA_STORE_PASSWORD")
+val xovaKeyAlias = System.getenv("XOVA_KEY_ALIAS")
+val xovaKeyPassword = System.getenv("XOVA_KEY_PASSWORD")
+
 android {
     namespace = "com.xova.store"
     compileSdk = 36
@@ -18,12 +23,28 @@ android {
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_SWUUMCthJZ6BJRFXWEQqmA_XVYZoMH-\"")
     }
 
+    signingConfigs {
+        create("release") {
+            if (!xovaKeystoreFile.exists() || xovaStorePassword.isNullOrBlank() ||
+                xovaKeyAlias.isNullOrBlank() || xovaKeyPassword.isNullOrBlank()
+            ) {
+                throw GradleException("XOVA release signing is not configured. Add the permanent XOVA signing key and GitHub Actions secrets before building a release APK.")
+            }
+            storeFile = xovaKeystoreFile
+            storeType = "PKCS12"
+            storePassword = xovaStorePassword
+            keyAlias = xovaKeyAlias
+            keyPassword = xovaKeyPassword
+        }
+    }
+
     buildFeatures {
         buildConfig = true
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
