@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-BD">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07100b">
+<title>Product | XOVA Collection Bangladesh</title>
+<meta name="description" content="Explore premium jewellery online at XOVA Collection, Bangladesh. Cash on Delivery and home delivery available.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://xova-collection.vercel.app/product.html">
+<meta property="og:type" content="product"><meta property="og:site_name" content="XOVA Collection"><meta property="og:title" content="Product | XOVA Collection Bangladesh"><meta property="og:description" content="Explore premium jewellery online at XOVA Collection, Bangladesh."><meta property="og:url" content="https://xova-collection.vercel.app/product.html"><meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07100b;--green:#49d994;--green2:#b4f0ce;--muted:#9ba99f;--line:#26372c;--white:#f4f6f1}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--white);font-family:'DM Sans',sans-serif}.top{padding:24px 6vw;border-bottom:1px solid var(--line)}.brand{font:700 26px 'Playfair Display',serif;letter-spacing:5px;color:var(--green);text-decoration:none}.brand small{display:block;font:600 8px 'DM Sans',sans-serif;letter-spacing:3px;color:var(--muted);text-align:center}.wrap{width:min(1080px,90%);margin:56px auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:48px;align-items:center}.photo{width:100%;max-height:650px;object-fit:contain;background:#101b14;border:1px solid var(--line);min-height:280px}.eyebrow{color:var(--green);font-size:10px;font-weight:700;letter-spacing:3px}.category{color:var(--green2);font-size:11px;text-transform:uppercase;letter-spacing:2px;margin:18px 0 8px}.name{font:500 clamp(32px,5vw,52px)/1.15 'Playfair Display',serif;margin:0 0 18px}.price{font-size:24px;color:var(--green2);font-weight:700}.old{color:var(--muted);text-decoration:line-through;font-size:14px;margin-left:10px}.desc{color:#c4d0c7;line-height:1.9;font-size:14px;white-space:pre-wrap;margin:24px 0}.delivery{color:var(--muted);font-size:12px;line-height:1.8;border-top:1px solid var(--line);padding-top:18px}.back{display:inline-block;margin-top:24px;padding:14px 20px;background:var(--green);color:#07140c;text-decoration:none;font-size:11px;font-weight:700;letter-spacing:1px;border-radius:3px}.status{color:var(--muted);padding:80px 6vw;text-align:center}@media(max-width:700px){.wrap{grid-template-columns:1fr;gap:25px;margin:30px auto}.photo{max-height:440px}.top{padding:18px 5vw}}
+</style></head>
+<body><header class="top"><a class="brand" href="/">XOVA<small>COLLECTION</small></a></header><main id="content" class="status">Loading product details…</main>
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+const supabase=createClient('https://lgncfjgqvztwzuytwsic.supabase.co','sb_publishable_SWUUMCthJZ6BJRFXWEQqmA_XVYZoMH-');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'৳'+Number(n||0).toLocaleString('en-BD');
+const id=new URLSearchParams(location.search).get('id'),root=document.getElementById('content');
+if(!id){root.textContent='Product not found. Please browse XOVA Collection.';}
+else{
+ const {data:p,error}=await supabase.from('products').select('id,name,description,category,price,discount_percent,image_url,image_urls,stock,product_code,updated_at,created_at').eq('id',id).eq('is_active',true).gt('stock',0).maybeSingle();
+ if(error||!p){root.textContent='This product is currently unavailable. Please browse our collection.';}
+ else{
+  const price=Number(p.price)*(100-Number(p.discount_percent||0))/100,photos=[...new Set([...(Array.isArray(p.image_urls)?p.image_urls:[]),p.image_url].filter(Boolean))];
+  const title=(p.name||'Premium Jewellery')+' | XOVA Collection Bangladesh',description=String(p.description||'Shop premium jewellery online at XOVA Collection, Bangladesh.').replace(/\s+/g,' ').slice(0,300),canonical=location.origin+'/product.html?id='+encodeURIComponent(p.id);
+  document.title=title;document.querySelector('meta[name="description"]').content=description;document.querySelector('link[rel="canonical"]').href=canonical;
+  document.querySelector('meta[property="og:title"]').content=title;document.querySelector('meta[property="og:description"]').content=description;document.querySelector('meta[property="og:url"]').content=canonical;
+  if(photos[0]){const m=document.createElement('meta');m.setAttribute('property','og:image');m.content=photos[0];document.head.appendChild(m)}
+  const schema={'@context':'https://schema.org','@type':'Product','name':p.name,'description':description,'image':photos,'sku':p.product_code||String(p.id),'brand':{'@type':'Brand','name':'XOVA Collection'},'offers':{'@type':'Offer','url':canonical,'priceCurrency':'BDT','price':price.toFixed(2),'availability':'https://schema.org/InStock','itemCondition':'https://schema.org/NewCondition'}};
+  const ld=document.createElement('script');ld.type='application/ld+json';ld.textContent=JSON.stringify(schema);document.head.appendChild(ld);
+  root.className='wrap';root.innerHTML='<div><img class="photo" src="'+esc(photos[0]||'')+'" alt="'+esc(p.name)+'"></div><section><div class="eyebrow">XOVA COLLECTION · PRODUCT DETAILS</div><div class="category">'+esc(p.category||'Premium Jewellery')+'</div><h1 class="name">'+esc(p.name)+'</h1><div class="price">'+money(price)+(Number(p.discount_percent)>0?'<span class="old">'+money(p.price)+'</span>':'')+'</div><p class="desc">'+esc(description)+'</p><p class="delivery">Cash on Delivery available<br>Delivery across Bangladesh<br>Inside Dhaka ৳60 · Outside Dhaka ৳120</p><a class="back" href="/#shop">EXPLORE XOVA COLLECTION</a></section>';
+ }
+}
+</script></body></html>
