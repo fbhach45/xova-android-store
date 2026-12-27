@@ -47,8 +47,8 @@ async function storeEntries(entries, rawBody) {
     body: JSON.stringify(rows)
   });
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error("Webhook event storage failed (" + response.status + "): " + detail.slice(0, 300));
+    // Keep upstream response details private; they may contain internal configuration data.
+    throw new Error("Webhook event storage failed with status " + response.status + ".");
   }
 }
 
@@ -95,9 +95,9 @@ module.exports = async function handler(req, res) {
     }
     await storeEntries(entries, raw);
     return reply(res, 200, { received: true, stored: entries.length });
-  } catch (error) {
-    // Return 5xx so Meta can retry delivery; do not log secrets or message payloads.
-    return reply(res, 500, { error: error.message || "Webhook processing failed." });
+  } catch {
+    // Return 5xx so Meta can retry delivery; do not expose internal errors or message payloads.
+    return reply(res, 500, { error: "Webhook processing failed. Please retry later." });
   }
 };
 
