@@ -12,10 +12,10 @@ Vercel Project → Settings → Environment Variables-এ নিচের মা
 - `META_VERIFY_TOKEN` — আপনার নিজের তৈরি করা দীর্ঘ random secret; Meta callback verification-এ একই মান দিতে হবে
 - `META_PAGE_ID` — XOVA Facebook Page ID
 - `META_PAGE_ACCESS_TOKEN` — পরবর্তী send/subscribe ধাপের জন্য; এই webhook receiver এখনো এটি ব্যবহার করে না
-- `SUPABASE_SERVICE_ROLE_KEY` — XOVA Supabase project-এর service_role key
+- `SUPABASE_SERVICE_ROLE_KEY` — XOVA Supabase-এর server-only Secret key (`sb_secret_...`); legacy `service_role` JWT-ও গ্রহণযোগ্য। নতুন `sb_secret_...` key শুধু `apikey` header-এ পাঠানো হয়।
 - `SUPABASE_URL` — `https://lgncfjgqvztwzuytwsic.supabase.co`
 
-কোনো Secret GitHub-এ, frontend HTML-এ বা ChatGPT-তে দেবেন না। Public/anon key এখানে service role-এর বিকল্প নয়।
+কোনো Secret GitHub-এ, frontend HTML-এ বা ChatGPT-তে দেবেন না। `sb_publishable_...`/anon key এখানে ব্যবহার করবেন না। `sb_secret_...` key কখনো `Authorization: Bearer` হিসেবে পাঠাবেন না; webhook code এটি শুধু `apikey` header-এ পাঠায়।
 
 ## 3. Meta Webhooks
 Deployment-এর পর Callback URL হবে:
