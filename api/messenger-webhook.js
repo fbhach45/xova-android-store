@@ -39,8 +39,8 @@ async function storeEntries(entries, rawBody) {
   const response = await fetch(SUPABASE_URL + "/rest/v1/messenger_webhook_events?on_conflict=event_key", {
     method: "POST",
     headers: {
+      // Supabase sb_secret_* keys are API keys, not JWTs: send only via apikey.
       apikey: serviceKey,
-      Authorization: "Bearer " + serviceKey,
       "Content-Type": "application/json",
       Prefer: "resolution=ignore-duplicates,return=minimal"
     },
