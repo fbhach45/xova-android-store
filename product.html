@@ -20,7 +20,7 @@ const money=n=>'৳'+Number(n||0).toLocaleString('en-BD');
 const id=new URLSearchParams(location.search).get('id'),root=document.getElementById('content');
 if(!id){root.textContent='Product not found. Please browse XOVA Collection.';}
 else{
- const {data:p,error}=await supabase.from('products').select('id,name,description,category,price,discount_percent,image_url,image_urls,stock,product_code,updated_at,created_at').eq('id',id).eq('is_active',true).gt('stock',0).maybeSingle();
+ const {data:p,error}=await supabase.from('products').select('*').eq('id',id).eq('is_active',true).gt('stock',0).maybeSingle();
  if(error||!p){root.textContent='This product is currently unavailable. Please browse our collection.';}
  else{
   const price=Number(p.price)*(100-Number(p.discount_percent||0))/100,photos=[...new Set([...(Array.isArray(p.image_urls)?p.image_urls:[]),p.image_url].filter(Boolean))];
