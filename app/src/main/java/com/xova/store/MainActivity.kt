@@ -1098,7 +1098,7 @@ fun ShopScreen(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            categories.filter { it != "All" }.forEach { category ->
+            categories.forEach { category ->
                 Card(
                     modifier = Modifier.width(112.dp).clickable { searchText = ""; suggestionSelected = false; onCategory(category); categoryScrollRequested = true },
                     colors = CardDefaults.cardColors(containerColor = if (selectedCategory == category) Color(0xFF183324) else XovaPanel),
