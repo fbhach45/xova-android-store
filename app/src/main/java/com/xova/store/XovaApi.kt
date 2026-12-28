@@ -16,7 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 
-data class XovaAppSettings(val logoUrl: String?, val bannerImageUrl: String?, val bannerImageUrls: List<String>, val bannerTitle: String, val bannerSubtitle: String, val bannerBadge: String, val categories: List<String> = listOf("Necklace", "Bracelet", "Earrings", "Ring"))
+data class XovaAppSettings(val logoUrl: String?, val bannerImageUrl: String?, val bannerImageUrls: List<String>, val bannerTitle: String, val bannerSubtitle: String, val bannerBadge: String, val categories: List<String> = listOf("Necklace", "Bracelet", "Earrings", "Ring"), val categoryImages: Map<String, String> = emptyMap())
 
 data class XovaRemoteProduct(
     val id: String,
@@ -86,7 +86,8 @@ object XovaApi {
                         values["home_banner_title"]?.takeIf { v -> v.isNotBlank() } ?: "Elegance in Every Detail.",
                         values["home_banner_subtitle"]?.takeIf { v -> v.isNotBlank() } ?: "Discover your signature style with our premium collection.",
                         values["home_banner_badge"]?.takeIf { v -> v.isNotBlank() } ?: "UP TO 50% OFF",
-                        runCatching { JSONArray(values["product_categories"] ?: "[]").let { arr -> (0 until arr.length()).map { i -> arr.optString(i).trim() }.filter { it.isNotBlank() }.distinct() } }.getOrDefault(emptyList()).ifEmpty { listOf("Necklace", "Bracelet", "Earrings", "Ring") }
+                        runCatching { JSONArray(values["product_categories"] ?: "[]").let { arr -> (0 until arr.length()).map { i -> arr.optString(i).trim() }.filter { it.isNotBlank() }.distinct() } }.getOrDefault(emptyList()).ifEmpty { listOf("Necklace", "Bracelet", "Earrings", "Ring") },
+                        runCatching { JSONObject(values["category_images"] ?: "{}").let { obj -> obj.keys().asSequence().mapNotNull { key -> obj.optString(key).takeIf { it.isNotBlank() }?.let { key to it } }.toMap() } }.getOrDefault(emptyMap())
                     )
                     main.post { callback(settings) }
                 }
