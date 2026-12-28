@@ -3,6 +3,11 @@ name: Build XOVA Jewellery Android APK
 permissions:
   contents: write
 
+# Prevent simultaneous runs from racing while uploading the same versioned APK release.
+concurrency:
+  group: xova-android-release
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
   push:
