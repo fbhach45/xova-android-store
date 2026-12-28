@@ -8,7 +8,7 @@
 </style></head><body>
 <header><div><h1>XOVA</h1><small>SECURE ADMIN CONTROL PANEL</small></div><button id="logout" class="secondary hidden" style="width:auto">Logout</button></header>
 <main>
-<section id="login" class="panel" style="max-width:430px;margin:50px auto"><h2>Admin Login</h2><p class="muted">Sign in using your registered admin phone number.</p><input id="phone" placeholder="01XXXXXXXXX"><input id="password" type="password" placeholder="Password"><button id="signin">Login securely</button><p id="loginmsg" class="muted"></p></section>
+<section id="login" class="panel" style="max-width:430px;margin:50px auto"><h2>Admin Login</h2><p class="muted">Sign in using your registered admin phone number.</p><input id="phone" placeholder="01XXXXXXXXX"><input id="password" type="password" placeholder="Password"><button id="signin" type="button">Login securely</button><p id="loginmsg" class="muted"></p></section>
 <section id="dashboard" class="hidden">
 <div id="orderNotice" class="panel hidden" style="border-color:#39d98a;background:#10251a"><b>🔔 New order received!</b><p id="orderNoticeText" class="muted"></p></div>
 <div class="grid">
@@ -48,7 +48,7 @@ function normalizePhone(v){let d=v.replace(/\D/g,'');if(d.startsWith('01')&&d.le
 function loginEmail(v){return 'p'+normalizePhone(v).replace(/\D/g,'')+'@customers.xova.app'}
 function status(t){$('status').textContent=t}
 async function requireAdmin(){const {data:{user}}=await supabase.auth.getUser();if(!user)throw Error('Please login.');const {data,error}=await supabase.from('profiles').select('role').eq('id',user.id).single();if(error||data.role!=='admin'){await supabase.auth.signOut();throw Error('Access denied. This account is not an XOVA admin.')} $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');await refresh();await loadBranding();await loadWebsiteControls();await loadAppDownloadManager();await loadCustomerShowcaseAdmin();startOrderUpdates();startAdminChatUpdates()}
-$('signin').onclick=async()=>{ $('loginmsg').textContent='Checking account...';const {error}=await supabase.auth.signInWithPassword({email:loginEmail($('phone').value),password:$('password').value});if(error){$('loginmsg').textContent=error.message;return}try{await requireAdmin()}catch(e){$('loginmsg').textContent=e.message}};
+$('signin').onclick=async()=>{const button=$('signin'),msg=$('loginmsg'),phone=$('phone').value.trim(),password=$('password').value;msg.textContent='';if(!phone||!password){msg.textContent='ফোন নম্বর ও পাসওয়ার্ড দিন।';return}button.disabled=true;button.textContent='Logging in...';msg.textContent='অ্যাকাউন্ট যাচাই করা হচ্ছে...';try{const {data,error}=await supabase.auth.signInWithPassword({email:loginEmail(phone),password});if(error)throw error;if(!data?.session)throw Error('Login session তৈরি হয়নি। আবার চেষ্টা করুন।');await requireAdmin();msg.textContent='';}catch(e){msg.textContent='Login failed: '+(e?.message||'Unknown error');}finally{button.disabled=false;button.textContent='Login securely';}};
 $('logout').onclick=async()=>{await supabase.auth.signOut();location.reload()};
 async function refresh(){
  const [{data:ps,error:pe},{data:os,error:oe},{data:cs,count:cc,error:ce}]=await Promise.all([
