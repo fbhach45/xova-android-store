@@ -164,6 +164,7 @@ fun XovaApp() {
     var checkoutAfterLogin by remember { mutableStateOf(false) }
     var productReturnRoute by remember { mutableStateOf("store") }
     var productCategories by remember { mutableStateOf(listOf("Necklace", "Bracelet", "Earrings", "Ring")) }
+    var categoryImageUrls by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var selectedCollection by remember { mutableStateOf("Flash Sale") }
 
     val categories = listOf("All") + productCategories
@@ -188,6 +189,7 @@ fun XovaApp() {
             homeBannerSubtitle = settings.bannerSubtitle
             homeBannerBadge = settings.bannerBadge
             productCategories = settings.categories
+            categoryImageUrls = settings.categoryImages
             finishOneLoad()
         }
         XovaApi.loadProducts(context) { loaded, _ ->
@@ -437,6 +439,7 @@ fun XovaApp() {
                         when (selectedTab) {
                             "Home" -> ShopScreen(
                                 categories = categories,
+                                categoryImageUrls = categoryImageUrls,
                                 logoUrl = appLogoUrl,
                                 bannerImageUrls = homeBannerImageUrls,
                                 bannerTitle = homeBannerTitle,
@@ -458,6 +461,7 @@ fun XovaApp() {
                             )
                             "Categories" -> ShopScreen(
                                 categories = categories,
+                                categoryImageUrls = categoryImageUrls,
                                 logoUrl = appLogoUrl,
                                 bannerImageUrls = homeBannerImageUrls,
                                 bannerTitle = homeBannerTitle,
@@ -861,6 +865,7 @@ fun AccountScreen(
 @Composable
 fun ShopScreen(
     categories: List<String>,
+    categoryImageUrls: Map<String, String>,
     logoUrl: String?,
     bannerImageUrls: List<String>,
     bannerTitle: String,
@@ -1089,19 +1094,24 @@ fun ShopScreen(
             Text("EXPLORE", color = XovaGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(9.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            categories.forEach { category ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = { searchText = ""; suggestionSelected = false; onCategory(category); categoryScrollRequested = true },
-                    label = { Text(category, fontSize = 11.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = XovaGreen,
-                        selectedLabelColor = XovaBlack,
-                        labelColor = XovaText,
-                        containerColor = XovaPanel
-                    )
-                )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            categories.filter { it != "All" }.forEach { category ->
+                Card(
+                    modifier = Modifier.width(112.dp).clickable { searchText = ""; suggestionSelected = false; onCategory(category); categoryScrollRequested = true },
+                    colors = CardDefaults.cardColors(containerColor = if (selectedCategory == category) Color(0xFF183324) else XovaPanel),
+                    border = if (selectedCategory == category) androidx.compose.foundation.BorderStroke(1.dp, XovaGreen) else null,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val photo = categoryImageUrls.entries.firstOrNull { it.key.equals(category, ignoreCase = true) }?.value
+                        if (!photo.isNullOrBlank()) AsyncImage(model = photo, contentDescription = category, modifier = Modifier.fillMaxWidth().height(76.dp), contentScale = ContentScale.Crop)
+                        else Box(Modifier.fillMaxWidth().height(76.dp).background(Color(0xFF22362A)), contentAlignment = Alignment.Center) { Text("✧", color = XovaGreen, fontSize = 28.sp) }
+                        Text(category, color = if (selectedCategory == category) XovaGreen else XovaText, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp))
+                    }
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
