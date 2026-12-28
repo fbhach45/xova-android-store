@@ -258,7 +258,7 @@ async function placeOrder(){
 $('accountBtn').onclick=showAccount;$('cartBtn').onclick=showCart;$('menuBtn').onclick=()=>$('navlinks').classList.toggle('open');
 $('navlinks').querySelectorAll('a').forEach(a=>a.onclick=()=>$('navlinks').classList.remove('open'));
 function applyCategory(nextCategory,{scrollToShop=false}={}){category=nextCategory||'All';search='';$('search').value='';hideSearchSuggestions();$('searchSuggestions').innerHTML='';$('filters').querySelectorAll('button').forEach(x=>x.classList.toggle('active',x.dataset.filter===category));renderProducts();if(scrollToShop){const shop=$('shop');if(shop){requestAnimationFrame(()=>requestAnimationFrame(()=>shop.scrollIntoView({behavior:'smooth',block:'start'})))}}}
-$('filters').querySelectorAll('button').forEach(b=>b.onclick=()=>applyCategory(b.dataset.filter));
+$('filters').querySelectorAll('button').forEach(b=>b.onclick=()=>applyCategory(b.dataset.filter,{scrollToShop:true}));
 document.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>applyCategory(el.dataset.cat,{scrollToShop:true}));
 function hideSearchSuggestions(){$('searchSuggestions').classList.remove('show')}
 function scrollToProduct(productId,attempt=0){
